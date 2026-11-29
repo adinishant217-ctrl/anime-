@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -34,8 +35,16 @@ class Media3PlaybackEngine(context: Context) : PlaybackEngine {
         .setReadTimeoutMs(20_000)
         .setAllowCrossProtocolRedirects(true)
 
+    /**
+     * HTTP(S) keeps the explicit timeouts below. Wrapping it in a
+     * [DefaultDataSource] lets an authorized source that is a local `file://`,
+     * `content://` or `asset://` URI resolve as well; without the wrapper every
+     * scheme would be forced through the HTTP data source and fail.
+     */
+    private val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, httpDataSourceFactory)
+
     private val exoPlayer: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(httpDataSourceFactory))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
         .build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlaybackEngineState())
