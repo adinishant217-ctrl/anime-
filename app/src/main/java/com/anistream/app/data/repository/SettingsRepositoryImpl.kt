@@ -36,8 +36,9 @@ class SettingsRepositoryImpl(
                 autoplayNext = preferences[Keys.AUTOPLAY_NEXT] ?: true,
                 preferHighestQuality = preferences[Keys.PREFER_HIGHEST_QUALITY] ?: true,
                 searchHistory = decodeHistory(preferences[Keys.SEARCH_HISTORY]),
-                jellyfinServerUrl = preferences[Keys.JELLYFIN_SERVER_URL].orEmpty(),
-                jellyfinApiKey = preferences[Keys.JELLYFIN_API_KEY].orEmpty()
+                anivexaBaseUrl = preferences[Keys.ANIVEXA_BASE_URL]
+                    ?.takeIf { it.isNotBlank() }
+                    ?: AppSettings.DEFAULT_ANIVEXA_BASE_URL
             )
         }
 
@@ -68,18 +69,14 @@ class SettingsRepositoryImpl(
         context.settingsDataStore.edit { it.remove(Keys.SEARCH_HISTORY) }
     }
 
-    override suspend fun setJellyfinServer(url: String) {
-        context.settingsDataStore.edit { it[Keys.JELLYFIN_SERVER_URL] = url.trim() }
-    }
-
-    override suspend fun setJellyfinApiKey(key: String) {
-        context.settingsDataStore.edit { it[Keys.JELLYFIN_API_KEY] = key.trim() }
-    }
-
-    override suspend fun clearJellyfinConfig() {
-        context.settingsDataStore.edit {
-            it.remove(Keys.JELLYFIN_SERVER_URL)
-            it.remove(Keys.JELLYFIN_API_KEY)
+    override suspend fun setAnivexaBaseUrl(url: String) {
+        val normalized = url.trim()
+        context.settingsDataStore.edit { preferences ->
+            if (normalized.isEmpty()) {
+                preferences.remove(Keys.ANIVEXA_BASE_URL)
+            } else {
+                preferences[Keys.ANIVEXA_BASE_URL] = normalized
+            }
         }
     }
 
@@ -93,8 +90,7 @@ class SettingsRepositoryImpl(
         val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val PREFER_HIGHEST_QUALITY = booleanPreferencesKey("prefer_highest_quality")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
-        val JELLYFIN_SERVER_URL = stringPreferencesKey("jellyfin_server_url")
-        val JELLYFIN_API_KEY = stringPreferencesKey("jellyfin_api_key")
+        val ANIVEXA_BASE_URL = stringPreferencesKey("anivexa_base_url")
     }
 
     private companion object {

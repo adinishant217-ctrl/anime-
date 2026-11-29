@@ -44,14 +44,7 @@ class SettingsViewModel(
         viewModelScope.launch { settingsRepository.clearSearchHistory() }
     }
 
-    fun saveJellyfinConfig(serverUrl: String, apiKey: String) {
-        viewModelScope.launch {
-            settingsRepository.setJellyfinServer(serverUrl)
-            settingsRepository.setJellyfinApiKey(apiKey)
-        }
-    }
-
-    fun clearJellyfinConfig() {
-        viewModelScope.launch { settingsRepository.clearJellyfinConfig() }
+    fun saveAnivexaBaseUrl(url: String) {
+        viewModelScope.launch { settingsRepository.setAnivexaBaseUrl(url) }
     }
 }

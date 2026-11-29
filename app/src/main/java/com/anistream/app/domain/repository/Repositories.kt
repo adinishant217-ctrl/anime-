@@ -3,6 +3,7 @@ package com.anistream.app.domain.repository
 import com.anistream.app.domain.model.AnimeDetail
 import com.anistream.app.domain.model.AnimeSummary
 import com.anistream.app.domain.model.AppSettings
+import com.anistream.app.domain.model.AuthorizedMediaSource
 import com.anistream.app.domain.model.Episode
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.HistoryEntry
@@ -70,11 +71,25 @@ interface SettingsRepository {
     suspend fun addSearchQuery(query: String)
     suspend fun clearSearchHistory()
 
-    /** Saves the address of the user's Jellyfin server for direct playback. */
-    suspend fun setJellyfinServer(url: String)
+    /** Saves the address of the user's own Anivexa deployment. */
+    suspend fun setAnivexaBaseUrl(url: String)
+}
 
-    /** Saves the Jellyfin API key the user created; it never leaves this device. */
-    suspend fun setJellyfinApiKey(key: String)
+/**
+ * Direct media URLs the user supplied per episode. These are the only sources
+ * the playback layer will offer, so nothing is scraped or extracted.
+ */
+interface EpisodeMediaSourceRepository {
+    suspend fun find(animeSlug: String, episodeNumber: Int): AuthorizedMediaSource?
+    fun observeForAnime(animeSlug: String): Flow<Set<Int>>
+    suspend fun save(
+        animeSlug: String,
+        episodeNumber: Int,
+        url: String,
+        mimeType: String?,
+        label: String
+    )
 
-    suspend fun clearJellyfinConfig()
+    suspend fun remove(animeSlug: String, episodeNumber: Int)
+    suspend fun clear()
 }

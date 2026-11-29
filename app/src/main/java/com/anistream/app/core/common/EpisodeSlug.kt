@@ -3,9 +3,10 @@ package com.anistream.app.core.common
 /**
  * AniStream identifies an episode by its catalogue id plus its episode number.
  *
- * The metadata provider (Jikan/Tenrai, MyAnimeList ids) has no episode id of
- * its own, so the number is carried inside the slug. The slug is opaque to the
- * rest of the app; only the metadata layer and this helper parse it.
+ * The catalogue has no episode id of its own: Anivexa publishes episode
+ * numbers per provider, not stable episode ids, so the number is carried inside
+ * the slug. The slug is opaque to the rest of the app; only the metadata layer
+ * and this helper parse it.
  */
 object EpisodeSlug {
 

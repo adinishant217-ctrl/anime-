@@ -21,7 +21,7 @@ class PlaybackProviderRegistryTest {
         episodeTitle = "Asteroid Blues"
     )
 
-    private fun native(providerName: String = "Jellyfin library") = PlaybackResolution(
+    private fun native(providerName: String = "Authorized media source") = PlaybackResolution(
         kind = PlaybackKind.NATIVE,
         sources = listOf(
             DirectPlaybackSource(
@@ -68,7 +68,7 @@ class PlaybackProviderRegistryTest {
             .resolve(request, preferredQuality = null, preferHighestQuality = true)
 
         assertEquals(PlaybackKind.NATIVE, resolution.kind)
-        assertEquals("Jellyfin library", resolution.sources.single().providerName)
+        assertEquals("Authorized media source", resolution.sources.single().providerName)
         assertEquals(0, later.resolveCount)
     }
 
@@ -110,7 +110,7 @@ class PlaybackProviderRegistryTest {
 
     @Test
     fun `a configured provider's own explanation is kept in the fallback`() = runTest {
-        val reason = "\"Cowboy Bebop\" is not in your Jellyfin library."
+        val reason = "No authorized media source is saved for this episode."
         val configured = FakePlaybackProvider(
             resolution = PlaybackResolution(
                 kind = PlaybackKind.UNAVAILABLE,

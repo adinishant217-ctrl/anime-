@@ -165,12 +165,12 @@ fun ProfileScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Catalogue data and artwork come from Jikan, the open " +
-                        "MyAnimeList API, through a Jikan v4-compatible deployment. Titles, " +
-                        "posters and episode metadata are real API data. Jikan does not publish " +
-                        "video streams, so playback is resolved by a separate authorized " +
-                        "playback provider. AniStream never bypasses embeds, DRM or provider " +
-                        "protections.",
+                    text = "Episode lists come from Anivexa, the self-hosted aggregator " +
+                        "keyed by AniList id. Catalogue data and artwork come from AniList, " +
+                        "the identity layer Anivexa itself uses. Titles, posters and episode " +
+                        "lists are real API data. Playback only uses a media address you save " +
+                        "yourself; AniStream never scrapes players, decrypts manifests or " +
+                        "bypasses DRM.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

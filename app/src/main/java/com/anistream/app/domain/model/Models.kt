@@ -28,7 +28,11 @@ data class Episode(
     val date: String? = null,
     val url: String? = null,
     val displayTitle: String = title,
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+    /** The episode list reported a subtitled release. */
+    val subtitled: Boolean = false,
+    /** The episode list reported a dubbed release. */
+    val dubbed: Boolean = false
 )
 
 /**
@@ -61,7 +65,21 @@ data class AnimeDetail(
     val genres: List<Genre> = emptyList(),
     val episodes: List<Episode> = emptyList(),
     val hasBatch: Boolean = false,
-    val episodesComplete: Boolean = true
+    val episodesComplete: Boolean = true,
+    /** Provider that supplied the episode list, e.g. "pahenime" via Anivexa. */
+    val episodeSource: String? = null
+)
+
+/**
+ * A direct media URL the user supplied for one episode, with the MIME type the
+ * player should expect. Only these sources are ever handed to Media3.
+ */
+data class AuthorizedMediaSource(
+    val animeSlug: String,
+    val episodeNumber: Int,
+    val url: String,
+    val mimeType: String?,
+    val label: String
 )
 
 data class StreamProvider(

@@ -157,7 +157,7 @@ private fun HomeContent(
         item(key = "footer") {
             Spacer(Modifier.height(30.dp))
             Text(
-                text = "Catalogue and artwork by Jikan (MyAnimeList) · Playback by authorized providers only",
+                text = "Catalogue by AniList · Episodes by Anivexa · Playback from sources you authorize",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp)

@@ -10,6 +10,7 @@ import com.anistream.app.domain.model.Episode
 import com.anistream.app.domain.model.OfficialLink
 import com.anistream.app.domain.model.StreamProvider
 import com.anistream.app.domain.repository.AnimeRepository
+import com.anistream.app.domain.repository.EpisodeMediaSourceRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
 import com.anistream.app.player.engine.PlaybackEngine
@@ -18,6 +19,8 @@ import com.anistream.app.player.provider.PlaybackRequest
 import com.anistream.app.player.source.EmbeddedPlaybackSource
 import com.anistream.app.player.source.PlaybackKind
 import com.anistream.app.player.source.PlaybackResolution
+import com.anistream.app.player.source.PlaybackResolver
+import com.anistream.app.player.source.SourceKind
 import com.anistream.app.player.state.PlaybackEngineState
 import com.anistream.app.player.state.TrackKind
 import com.anistream.app.player.state.TrackOption
@@ -60,6 +63,8 @@ data class PlayerUiState(
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
     val autoplayNext: Boolean = true,
+    val savedSourceLabel: String? = null,
+    val mediaSourceError: String? = null,
     val resumedFromMs: Long = 0L,
     val showResumeNotice: Boolean = false,
     val episodeSwitchLoading: Boolean = false
@@ -71,6 +76,7 @@ class PlayerViewModel(
     private val animeRepository: AnimeRepository,
     private val libraryRepository: LibraryRepository,
     private val settingsRepository: SettingsRepository,
+    private val mediaSourceRepository: EpisodeMediaSourceRepository,
     private val playbackProviders: PlaybackProviderRegistry,
     private val engine: PlaybackEngine,
     private val applicationScope: CoroutineScope
@@ -195,6 +201,9 @@ class PlayerViewModel(
             currentResolution = resolution
 
             libraryRepository.touchEpisode(detail, episode)
+            val savedSource = runCatching {
+                mediaSourceRepository.find(detail.slug, episode.number)
+            }.getOrNull()
             val saved = libraryRepository.getHistoryEntry(detail.slug, episode.number)
             val resumeAt = if (
                 allowResume &&
@@ -248,6 +257,7 @@ class PlayerViewModel(
                     showResumeNotice = resumeAt > 0L,
                     playbackError = null,
                     ended = false,
+                    savedSourceLabel = savedSource?.label,
                     hasNext = !nextSlug.isNullOrBlank(),
                     hasPrevious = !previousSlug.isNullOrBlank()
                 )
@@ -371,6 +381,62 @@ class PlayerViewModel(
 
     fun dismissResumeNotice() {
         _state.update { it.copy(showResumeNotice = false) }
+    }
+
+    /**
+     * Saves a direct media URL the user is authorized to play for this episode
+     * and reloads the player. Only direct HLS/MP4/DASH files are accepted: a
+     * provider page would need extraction, which AniStream does not do.
+     */
+    fun saveEpisodeSource(url: String) {
+        val detail = currentDetail ?: return
+        val episode = currentEpisode ?: return
+        val resolver = PlaybackResolver()
+        val trimmed = url.trim()
+        if (resolver.classify(trimmed) != SourceKind.DIRECT_MEDIA) {
+            _state.update {
+                it.copy(
+                    mediaSourceError = "Use a direct HLS (.m3u8), MP4, DASH (.mpd), WebM or MKV " +
+                        "link. Provider pages and embed players are not opened here."
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                mediaSourceRepository.save(
+                    animeSlug = detail.slug,
+                    episodeNumber = episode.number,
+                    url = trimmed,
+                    mimeType = PlaybackResolver.mimeTypeFor(trimmed),
+                    label = "Your source"
+                )
+            }.onSuccess {
+                _state.update { it.copy(mediaSourceError = null) }
+                loadEpisode(episode.slug, allowResume = false)
+            }.onFailure { error ->
+                _state.update { it.copy(mediaSourceError = error.toUserMessage()) }
+            }
+        }
+    }
+
+    /** Removes the saved source and returns to the explicit unavailable state. */
+    fun clearEpisodeSource() {
+        val detail = currentDetail ?: return
+        val episode = currentEpisode ?: return
+        viewModelScope.launch {
+            runCatching { mediaSourceRepository.remove(detail.slug, episode.number) }
+            engine.stop()
+            _state.update {
+                it.copy(
+                    sourceAvailable = false,
+                    playbackKind = PlaybackKind.UNAVAILABLE,
+                    savedSourceLabel = null,
+                    mediaSourceError = null
+                )
+            }
+            loadEpisode(episode.slug, allowResume = false)
+        }
     }
 
     fun saveNow() {

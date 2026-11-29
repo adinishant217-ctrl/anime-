@@ -126,7 +126,9 @@ fun PlayerScreen(
             onBack = onBack,
             onRetry = viewModel::retryPlayback,
             onPrevious = viewModel::previousEpisode,
-            onNext = viewModel::nextEpisode
+            onNext = viewModel::nextEpisode,
+            onSaveSource = viewModel::saveEpisodeSource,
+            onClearSource = viewModel::clearEpisodeSource
         )
 
         else -> PlaybackSurface(
@@ -628,9 +630,12 @@ private fun UnavailableSourceScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPrevious: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onSaveSource: (String) -> Unit,
+    onClearSource: () -> Unit
 ) {
     val context = LocalContext.current
+    var mediaUrl by rememberSaveable { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -672,8 +677,8 @@ private fun UnavailableSourceScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = state.unavailableReason
-                    ?: "No authorized playback provider is configured for this episode. " +
-                        "Add your Jellyfin library in Settings to play episodes you own.",
+                    ?: "No authorized playback source is saved for this episode. " +
+                        "Add an HLS or MP4 address you are allowed to play below.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -709,22 +714,65 @@ private fun UnavailableSourceScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "Jikan supplies this title's metadata and episode list, but it does " +
-                        "not publish video streams. No authorized playback provider is bundled " +
-                        "with AniStream yet, so nothing is played here. AniStream never scrapes, " +
-                        "extracts or bypasses provider players, and official links open outside " +
-                        "the app under that provider's own terms.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(14.dp)
-                )
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Authorized media source",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Paste a direct HLS or MP4 address you are allowed to play — your " +
+                            "own file server, a licensed copy, or public-domain footage. It is " +
+                            "stored on this device for this episode only.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = mediaUrl,
+                        onValueChange = { mediaUrl = it },
+                        singleLine = true,
+                        label = { Text("https://…/episode.m3u8") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    state.mediaSourceError?.let { error ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onSaveSource(mediaUrl) },
+                            enabled = mediaUrl.isNotBlank()
+                        ) {
+                            Text("Use this source")
+                        }
+                        if (state.savedSourceLabel != null) {
+                            TextButton(onClick = onClearSource) { Text("Remove saved source") }
+                        }
+                    }
+                }
             }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Title metadata comes from AniList, the catalogue layer Anivexa is " +
+                    "built on, and episode lists come from your Anivexa server. AniStream does " +
+                    "not scrape stream URLs, decrypt manifests or bypass player protections.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
 
             Spacer(Modifier.height(18.dp))
             Button(onClick = onRetry) { Text("Check again") }

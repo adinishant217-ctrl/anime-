@@ -3,20 +3,22 @@ package com.anistream.app.di
 import android.content.Context
 import com.anistream.app.data.local.AppDatabase
 import com.anistream.app.data.remote.AnimeRemoteDataSource
-import com.anistream.app.data.remote.jikan.JikanAnimeRemoteDataSource
-import com.anistream.app.data.remote.jikan.JikanApi
+import com.anistream.app.data.remote.AnivexaAnimeRemoteDataSource
+import com.anistream.app.data.remote.anilist.AnilistApi
+import com.anistream.app.data.remote.anilist.AnilistService
+import com.anistream.app.data.remote.anivexa.AnivexaApi
 import com.anistream.app.data.repository.AnimeRepositoryImpl
+import com.anistream.app.data.repository.EpisodeMediaSourceRepositoryImpl
 import com.anistream.app.data.repository.LibraryRepositoryImpl
 import com.anistream.app.data.repository.SettingsRepositoryImpl
 import com.anistream.app.domain.repository.AnimeRepository
+import com.anistream.app.domain.repository.EpisodeMediaSourceRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
 import com.anistream.app.player.engine.Media3PlaybackEngine
 import com.anistream.app.player.engine.PlaybackEngine
 import com.anistream.app.player.provider.PlaybackProviderRegistry
-import com.anistream.app.player.provider.jellyfin.HttpJellyfinApi
-import com.anistream.app.player.provider.jellyfin.JellyfinConfig
-import com.anistream.app.player.provider.jellyfin.JellyfinPlaybackProvider
+import com.anistream.app.player.provider.usermedia.AuthorizedMediaSourceProvider
 import com.anistream.app.player.source.PlaybackResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,8 +40,8 @@ class AppContainer(context: Context) {
     private val database: AppDatabase by lazy { AppDatabase.build(appContext) }
 
     /**
-     * Catalogue/metadata traffic only. Video playback never uses this client;
-     * it belongs to the playback engines and providers.
+     * Catalogue and episode-list traffic only. Video playback never uses this
+     * client; it belongs to the playback engines and providers.
      */
     private val metadataClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -58,16 +60,34 @@ class AppContainer(context: Context) {
             .build()
     }
 
-    private val jikanApi: JikanApi by lazy {
+    private val anilistApi: AnilistApi by lazy {
         Retrofit.Builder()
-            .baseUrl(JikanAnimeRemoteDataSource.DEFAULT_BASE_URL)
+            .baseUrl(ANILIST_BASE_URL)
             .client(metadataClient)
             .build()
-            .create(JikanApi::class.java)
+            .create(AnilistApi::class.java)
     }
 
+    /**
+     * Anivexa calls pass an absolute URL per request, because the deployment
+     * address is a user setting rather than a fixed host.
+     */
+    private val anivexaApi: AnivexaApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("http://localhost/")
+            .client(metadataClient)
+            .build()
+            .create(AnivexaApi::class.java)
+    }
+
+    val settingsRepository: SettingsRepository by lazy { SettingsRepositoryImpl(appContext) }
+
     private val remoteDataSource: AnimeRemoteDataSource by lazy {
-        JikanAnimeRemoteDataSource(jikanApi)
+        AnivexaAnimeRemoteDataSource(
+            anilist = AnilistService(anilistApi),
+            anivexa = anivexaApi,
+            baseUrlProvider = { settingsRepository.settings.first().anivexaBaseUrl }
+        )
     }
 
     val animeRepository: AnimeRepository by lazy { AnimeRepositoryImpl(remoteDataSource) }
@@ -76,33 +96,28 @@ class AppContainer(context: Context) {
         LibraryRepositoryImpl(database.watchHistoryDao(), database.watchlistDao())
     }
 
-    val settingsRepository: SettingsRepository by lazy { SettingsRepositoryImpl(appContext) }
+    val episodeMediaSourceRepository: EpisodeMediaSourceRepository by lazy {
+        EpisodeMediaSourceRepositoryImpl(database.episodeMediaSourceDao())
+    }
 
     /**
-     * Playback is independent from metadata.
+     * Playback is independent from the catalogue.
      *
-     * The bundled provider is Jellyfin: it streams episodes from the user's own
-     * (or otherwise authorized) Jellyfin library through Jellyfin's officially
-     * documented API, and only when the user configured a server and API key in
-     * Settings. No third-party streaming catalogue is scraped, so with no
-     * library configured the registry returns an explicit unavailable result and
-     * the UI offers the official provider links instead of a fake player.
+     * The only bundled provider serves direct HLS/MP4/DASH URLs the user saved
+     * for an episode — their own media or a licensed/public-domain source.
+     * Anivexa's `/watch` routes are not wired in: they return streams that
+     * Anivexa extracts from third-party sites, including AES-wrapped manifests
+     * and obfuscated segments, which AniStream does not decrypt or unwrap.
      *
-     * To add another authorized source: implement PlaybackProvider (or supply a
-     * PlaybackSourceCatalog to CatalogPlaybackProvider) and append it here.
+     * With no source saved, the registry returns an explicit unavailable result
+     * and the UI offers the official streaming links instead of a fake player.
      */
     val playbackProviders: PlaybackProviderRegistry by lazy {
         PlaybackProviderRegistry(
             listOf(
-                JellyfinPlaybackProvider(
-                    api = HttpJellyfinApi(),
-                    configProvider = {
-                        val settings = settingsRepository.settings.first()
-                        JellyfinConfig.from(
-                            serverUrl = settings.jellyfinServerUrl,
-                            apiKey = settings.jellyfinApiKey
-                        )
-                    }
+                AuthorizedMediaSourceProvider(
+                    sources = episodeMediaSourceRepository,
+                    resolver = PlaybackResolver()
                 )
             )
         )
@@ -113,6 +128,7 @@ class AppContainer(context: Context) {
     fun createPlaybackResolver(): PlaybackResolver = PlaybackResolver()
 
     private companion object {
+        const val ANILIST_BASE_URL = "https://graphql.anilist.co/"
         const val HTTP_CACHE_BYTES = 25L * 1024L * 1024L
     }
 }

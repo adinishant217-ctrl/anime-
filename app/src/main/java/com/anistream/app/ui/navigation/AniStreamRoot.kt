@@ -240,8 +240,7 @@ fun AniStreamRoot(container: AppContainer) {
                     onAutoplayNext = viewModel::setAutoplayNext,
                     onPreferHighestQuality = viewModel::setPreferHighestQuality,
                     onClearSearchHistory = viewModel::clearSearchHistory,
-                    onSaveJellyfin = viewModel::saveJellyfinConfig,
-                    onClearJellyfin = viewModel::clearJellyfinConfig
+                    onSaveAnivexa = viewModel::saveAnivexaBaseUrl
                 )
             }
 
@@ -319,6 +318,7 @@ fun AniStreamRoot(container: AppContainer) {
                                 animeRepository = container.animeRepository,
                                 libraryRepository = container.libraryRepository,
                                 settingsRepository = container.settingsRepository,
+                                mediaSourceRepository = container.episodeMediaSourceRepository,
                                 playbackProviders = container.playbackProviders,
                                 engine = container.createPlaybackEngine(),
                                 applicationScope = container.applicationScope

@@ -270,6 +270,8 @@ private fun DetailsContent(
                         append(if (detail.episodes.size == 1) " episode" else " episodes")
                         append(" available")
                         if (!detail.episodesComplete) append(" (first ${detail.episodes.size})")
+                        if (detail.episodes.any { it.dubbed }) append(" · Sub & Dub")
+                        else if (detail.episodes.any { it.subtitled }) append(" · Sub")
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,9 +383,11 @@ private fun DetailsContent(
 
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = "Metadata and artwork come from Jikan (MyAnimeList). Official " +
-                        "provider links open outside AniStream. Playback is resolved separately by " +
-                        "an authorized playback provider; AniStream never scrapes or bypasses one.",
+                    text = "Metadata and artwork come from AniList, the catalogue layer " +
+                        "Anivexa is built on. Episode lists come from your Anivexa server" +
+                        (detail.episodeSource?.let { " (via $it)" } ?: "") +
+                        ". Official provider links open outside AniStream. Playback only " +
+                        "uses a media address you saved yourself; nothing is scraped.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

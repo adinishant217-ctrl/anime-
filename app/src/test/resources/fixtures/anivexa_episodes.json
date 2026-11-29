@@ -1,0 +1,91 @@
+{
+  "page": 1,
+  "type": "filtered",
+  "pahenime": {
+    "meta": {
+      "id": "db8e798f-9e3a-48bc-8f32-fbe8f66afb88",
+      "title": "Attack on Titan",
+      "malId": 16498,
+      "source": "pahenime"
+    },
+    "episodes": {
+      "sub": [
+        {
+          "id": "watch/pahenime/16498/sub/pahenime-1",
+          "audio": "sub",
+          "number": 1,
+          "title": "To You, 2000 Years in the Future: The Fall of Zhiganshina (1)",
+          "duration": 1560,
+          "filler": false,
+          "uncensored": false,
+          "description": "After one hundred years of peace, humanity is suddenly reminded of the terror of being at the Titans' mercy.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4516067.jpg",
+          "airDate": "2013-04-07"
+        },
+        {
+          "id": "watch/pahenime/16498/sub/pahenime-2",
+          "audio": "sub",
+          "number": 2,
+          "title": "That Day: The Fall of Zhiganshina (2)",
+          "duration": 1440,
+          "filler": false,
+          "uncensored": false,
+          "description": "After the Titans break through the wall, the citizens of Shiganshina must run for their lives. However, those that do make it to safety find a harsh life waiting for them.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4520243.jpg",
+          "airDate": "2013-04-14"
+        },
+        {
+          "id": "watch/pahenime/16498/sub/pahenime-3",
+          "audio": "sub",
+          "number": 3,
+          "title": "A Dim Light in the Darkness of Despair: Humanity Rises Again (1)",
+          "duration": 1440,
+          "filler": false,
+          "uncensored": false,
+          "description": "Eren begins his training with the Cadet Corps, but questions about his painful past overwhelm him. When he struggles with a maneuvering exercise, Bertholdt and Reiner offer kindly advice.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4520244.jpg",
+          "airDate": "2013-04-21"
+        }
+      ],
+      "dub": [
+        {
+          "id": "watch/pahenime/16498/dub/pahenime-1",
+          "audio": "dub",
+          "number": 1,
+          "title": "To You, 2000 Years in the Future: The Fall of Zhiganshina (1)",
+          "duration": 1560,
+          "filler": false,
+          "uncensored": false,
+          "description": "After one hundred years of peace, humanity is suddenly reminded of the terror of being at the Titans' mercy.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4516067.jpg",
+          "airDate": "2013-04-07"
+        },
+        {
+          "id": "watch/pahenime/16498/dub/pahenime-2",
+          "audio": "dub",
+          "number": 2,
+          "title": "That Day: The Fall of Zhiganshina (2)",
+          "duration": 1440,
+          "filler": false,
+          "uncensored": false,
+          "description": "After the Titans break through the wall, the citizens of Shiganshina must run for their lives. However, those that do make it to safety find a harsh life waiting for them.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4520243.jpg",
+          "airDate": "2013-04-14"
+        },
+        {
+          "id": "watch/pahenime/16498/dub/pahenime-3",
+          "audio": "dub",
+          "number": 3,
+          "title": "A Dim Light in the Darkness of Despair: Humanity Rises Again (1)",
+          "duration": 1440,
+          "filler": false,
+          "uncensored": false,
+          "description": "Eren begins his training with the Cadet Corps, but questions about his painful past overwhelm him. When he struggles with a maneuvering exercise, Bertholdt and Reiner offer kindly advice.",
+          "image": "https://artworks.thetvdb.com/banners/episodes/267440/4520244.jpg",
+          "airDate": "2013-04-21"
+        }
+      ],
+      "raw": []
+    }
+  }
+}

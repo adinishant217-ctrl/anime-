@@ -1,0 +1,70 @@
+{
+  "data": {
+    "Page": {
+      "pageInfo": {
+        "total": 41,
+        "currentPage": 1,
+        "lastPage": 2,
+        "hasNextPage": true
+      },
+      "media": [
+        {
+          "id": 16498,
+          "idMal": 16498,
+          "title": {
+            "romaji": "Shingeki no Kyojin",
+            "english": "Attack on Titan",
+            "native": "進撃の巨人"
+          },
+          "description": "Humans fight titans.",
+          "status": "FINISHED",
+          "format": "TV",
+          "episodes": 25,
+          "duration": 24,
+          "seasonYear": 2013,
+          "averageScore": 84,
+          "startDate": { "year": 2013 },
+          "coverImage": {
+            "extraLarge": "https://s4.anilist.co/file/cover/large/16498.jpg",
+            "large": "https://s4.anilist.co/file/cover/medium/16498.jpg",
+            "color": "#a83f33"
+          },
+          "bannerImage": null,
+          "trailer": null,
+          "genres": ["Action", "Drama"],
+          "studios": { "nodes": [{ "name": "Wit Studio" }] },
+          "externalLinks": [],
+          "synonyms": []
+        },
+        {
+          "id": 209939,
+          "idMal": 63816,
+          "title": {
+            "romaji": "Shingeki no Kyojin: The Final Season",
+            "english": null,
+            "native": "進撃の巨人 The Final Season"
+          },
+          "description": null,
+          "status": "NOT_YET_RELEASED",
+          "format": "TV",
+          "episodes": null,
+          "duration": null,
+          "seasonYear": 2026,
+          "averageScore": null,
+          "startDate": { "year": 2026 },
+          "coverImage": {
+            "extraLarge": null,
+            "large": "https://s4.anilist.co/file/cover/medium/209939.jpg",
+            "color": null
+          },
+          "bannerImage": null,
+          "trailer": null,
+          "genres": [],
+          "studios": null,
+          "externalLinks": [],
+          "synonyms": []
+        }
+      ]
+    }
+  }
+}

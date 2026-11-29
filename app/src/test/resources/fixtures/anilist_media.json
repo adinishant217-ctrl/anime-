@@ -1,0 +1,53 @@
+{
+  "data": {
+    "Media": {
+      "id": 16498,
+      "idMal": 16498,
+      "title": {
+        "romaji": "Shingeki no Kyojin",
+        "english": "Attack on Titan",
+        "native": "進撃の巨人"
+      },
+      "description": "Several hundred years ago, humans were nearly exterminated by titans.<br><br>\n(Source: Crunchyroll)",
+      "status": "FINISHED",
+      "format": "TV",
+      "episodes": 25,
+      "duration": 24,
+      "seasonYear": 2013,
+      "averageScore": 84,
+      "startDate": {
+        "year": 2013,
+        "month": 4,
+        "day": 7
+      },
+      "coverImage": {
+        "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-C6FPmWm59CyP.jpg",
+        "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-C6FPmWm59CyP.jpg",
+        "color": "#a83f33"
+      },
+      "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/16498-8jpFCOcDmneX.jpg",
+      "trailer": {
+        "id": "LHtdKWJdif4",
+        "site": "youtube",
+        "thumbnail": "https://img.youtube.com/vi/LHtdKWJdif4/maxresdefault.jpg"
+      },
+      "genres": ["Action", "Drama"],
+      "studios": {
+        "nodes": [{ "name": "Wit Studio" }]
+      },
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GR751KNZY",
+          "type": "STREAMING"
+        },
+        {
+          "site": "Official Site",
+          "url": "https://shingeki.tv/",
+          "type": "OFFICIAL"
+        }
+      ],
+      "synonyms": ["AoT", "SnK"]
+    }
+  }
+}

@@ -9,6 +9,7 @@ import com.anistream.app.data.local.entity.WatchlistEntity
 import com.anistream.app.domain.model.AnimeDetail
 import com.anistream.app.domain.model.AnimeSummary
 import com.anistream.app.domain.model.AppSettings
+import com.anistream.app.domain.model.AuthorizedMediaSource
 import com.anistream.app.domain.model.Episode
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.HistoryEntry
@@ -18,6 +19,7 @@ import com.anistream.app.domain.model.ScheduleDay
 import com.anistream.app.domain.model.SearchResult
 import com.anistream.app.domain.model.ThemeMode
 import com.anistream.app.domain.repository.AnimeRepository
+import com.anistream.app.domain.repository.EpisodeMediaSourceRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
 import com.anistream.app.player.engine.PlaybackEngine
@@ -175,16 +177,46 @@ class FakeSettingsRepository : SettingsRepository {
         state.value = state.value.copy(searchHistory = emptyList())
     }
 
-    override suspend fun setJellyfinServer(url: String) {
-        state.value = state.value.copy(jellyfinServerUrl = url.trim())
+    override suspend fun setAnivexaBaseUrl(url: String) {
+        state.value = state.value.copy(anivexaBaseUrl = url.trim())
+    }
+}
+
+class FakeEpisodeMediaSourceRepository : EpisodeMediaSourceRepository {
+    val saved = MutableStateFlow<Map<Pair<String, Int>, AuthorizedMediaSource>>(emptyMap())
+
+    override suspend fun find(animeSlug: String, episodeNumber: Int): AuthorizedMediaSource? =
+        saved.value[animeSlug to episodeNumber]
+
+    override fun observeForAnime(animeSlug: String): Flow<Set<Int>> =
+        saved.map { entries ->
+            entries.keys.filter { it.first == animeSlug }.map { it.second }.toSet()
+        }
+
+    override suspend fun save(
+        animeSlug: String,
+        episodeNumber: Int,
+        url: String,
+        mimeType: String?,
+        label: String
+    ) {
+        saved.value = saved.value + (
+            (animeSlug to episodeNumber) to AuthorizedMediaSource(
+                animeSlug = animeSlug,
+                episodeNumber = episodeNumber,
+                url = url,
+                mimeType = mimeType,
+                label = label
+            )
+            )
     }
 
-    override suspend fun setJellyfinApiKey(key: String) {
-        state.value = state.value.copy(jellyfinApiKey = key.trim())
+    override suspend fun remove(animeSlug: String, episodeNumber: Int) {
+        saved.value = saved.value - (animeSlug to episodeNumber)
     }
 
-    override suspend fun clearJellyfinConfig() {
-        state.value = state.value.copy(jellyfinServerUrl = "", jellyfinApiKey = "")
+    override suspend fun clear() {
+        saved.value = emptyMap()
     }
 }
 

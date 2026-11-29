@@ -1,6 +1,7 @@
 package com.anistream.app.ui.screen.player
 
 import com.anistream.app.FakeAnimeRepository
+import com.anistream.app.FakeEpisodeMediaSourceRepository
 import com.anistream.app.FakeLibraryRepository
 import com.anistream.app.FakePlaybackEngine
 import com.anistream.app.FakePlaybackProvider
@@ -49,6 +50,7 @@ class PlayerViewModelTest {
         animeRepository = animeRepository,
         libraryRepository = library,
         settingsRepository = FakeSettingsRepository(),
+        mediaSourceRepository = FakeEpisodeMediaSourceRepository(),
         playbackProviders = providers,
         engine = engine,
         applicationScope = scope

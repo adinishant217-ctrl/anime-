@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.anistream.app.domain.model.ThemeMode
 import com.anistream.app.ui.component.ScreenHeader
@@ -53,8 +52,7 @@ fun SettingsScreen(
     onAutoplayNext: (Boolean) -> Unit,
     onPreferHighestQuality: (Boolean) -> Unit,
     onClearSearchHistory: () -> Unit,
-    onSaveJellyfin: (String, String) -> Unit,
-    onClearJellyfin: () -> Unit
+    onSaveAnivexa: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(title = "Settings", onBack = onBack)
@@ -89,12 +87,8 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection(title = "Playback provider") {
-                JellyfinConfigSection(
-                    state = state,
-                    onSave = onSaveJellyfin,
-                    onClear = onClearJellyfin
-                )
+            SettingsSection(title = "Anivexa server") {
+                AnivexaServerSection(state = state, onSave = onSaveAnivexa)
             }
 
             SettingsSection(title = "Search") {
@@ -135,11 +129,11 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Catalogue metadata and artwork come from Jikan, the open " +
-                        "MyAnimeList API, served by a Jikan v4-compatible deployment. " +
-                        "AniStream does not host or re-encode video. Only sources that an " +
-                        "authorized playback provider publishes are played, and third-party " +
-                        "players are never scraped or bypassed.",
+                    text = "Episode lists come from Anivexa, a self-hosted aggregator that " +
+                        "is keyed by AniList id. Catalogue metadata and artwork come from " +
+                        "AniList, the identity layer Anivexa is built on — Anivexa exposes no " +
+                        "search or detail route. AniStream does not host or re-encode video, " +
+                        "never scrapes third-party players and never decrypts manifests.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -151,76 +145,51 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun JellyfinConfigSection(
+private fun AnivexaServerSection(
     state: SettingsUiState,
-    onSave: (String, String) -> Unit,
-    onClear: () -> Unit
+    onSave: (String) -> Unit
 ) {
-    var serverUrl by rememberSaveable { mutableStateOf("") }
-    var apiKey by rememberSaveable { mutableStateOf("") }
+    var baseUrl by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(state.settings.jellyfinServerUrl, state.settings.jellyfinApiKey) {
-        if (serverUrl.isBlank()) serverUrl = state.settings.jellyfinServerUrl
-        if (apiKey.isBlank()) apiKey = state.settings.jellyfinApiKey
+    LaunchedEffect(state.settings.anivexaBaseUrl) {
+        if (baseUrl.isBlank()) baseUrl = state.settings.anivexaBaseUrl
     }
 
     Text(
-        text = "Jellyfin library",
+        text = "Anivexa address",
         style = MaterialTheme.typography.titleSmall
     )
     Spacer(Modifier.height(2.dp))
     Text(
-        text = "Jellyfin is a self-hosted media server with a documented API for " +
-            "third-party clients. Add your server and an API key (Dashboard -> API Keys) " +
-            "to play episodes you already have there in the native player. The key is " +
-            "stored on this device only.",
+        text = "Anivexa is self-hosted. Run it with `npm start` (port 4000 by default) and " +
+            "enter its address. AniStream asks it for episode lists only; it never calls " +
+            "Anivexa's watch or stream routes.",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(Modifier.height(10.dp))
     OutlinedTextField(
-        value = serverUrl,
-        onValueChange = { serverUrl = it },
+        value = baseUrl,
+        onValueChange = { baseUrl = it },
         label = { Text("Server address") },
-        placeholder = { Text("http://192.168.1.10:8096") },
+        placeholder = { Text("http://10.0.2.2:4000/") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = apiKey,
-        onValueChange = { apiKey = it },
-        label = { Text("API key") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Button(
-            onClick = { onSave(serverUrl, apiKey) },
-            enabled = serverUrl.isNotBlank() && apiKey.isNotBlank()
-        ) {
-            Text("Save provider")
-        }
-        Spacer(Modifier.width(8.dp))
-        TextButton(
-            onClick = {
-                serverUrl = ""
-                apiKey = ""
-                onClear()
-            },
-            enabled = state.settings.hasJellyfinLibrary || serverUrl.isNotBlank() || apiKey.isNotBlank()
-        ) {
-            Text("Remove")
-        }
+    Button(
+        onClick = { onSave(baseUrl) },
+        enabled = baseUrl.isNotBlank()
+    ) {
+        Text("Save address")
     }
+    Spacer(Modifier.height(6.dp))
     Text(
-        text = if (state.settings.hasJellyfinLibrary) {
-            "Configured: episodes found in this library play in the native player."
+        text = if (state.settings.hasAnivexaServer) {
+            "Episodes load from ${state.settings.anivexaBaseUrl}"
         } else {
-            "Not configured: episodes show official provider links only."
+            "Not configured: titles load without episode lists."
         },
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary
