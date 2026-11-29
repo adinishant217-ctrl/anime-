@@ -13,15 +13,17 @@ import com.anistream.app.core.common.ApiException
  */
 object AnivexaConfig {
 
+    private val SCHEME_PATTERN = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
+
     /** Clear transport mistake vs. "not configured"; the UI can explain either. */
     fun normalizeBaseUrl(raw: String): String? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
-        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            trimmed
-        } else {
-            "https://$trimmed"
-        }
+        val isHttp = trimmed.startsWith("http://") || trimmed.startsWith("https://")
+        // A host that merely contains "://" ("ftp://host") must not be turned
+        // into "https://ftp://host". If the input names a scheme, it has to be http(s).
+        if (!isHttp && SCHEME_PATTERN.containsMatchIn(trimmed)) return null
+        val withScheme = if (isHttp) trimmed else "https://$trimmed"
         val parsed = runCatching { java.net.URI(withScheme) }.getOrNull() ?: return null
         if (parsed.scheme !in setOf("http", "https")) return null
         if (parsed.host.isNullOrBlank()) return null
