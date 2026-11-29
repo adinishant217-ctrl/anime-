@@ -13,6 +13,8 @@ object Routes {
     const val DETAIL = "anime/{slug}"
     const val EPISODES = "anime/{slug}/episodes"
     const val PLAYER = "player/{animeSlug}/{episodeSlug}"
+    const val WEBSITE_HUB = "websites"
+    const val WEBSITE_BROWSER = "website?url={url}"
 
     fun explore(mode: String): String = "explore?mode=$mode"
 
@@ -22,4 +24,6 @@ object Routes {
 
     fun player(animeSlug: String, episodeSlug: String): String =
         "player/${Uri.encode(animeSlug)}/${Uri.encode(episodeSlug)}"
+
+    fun websiteBrowser(url: String): String = "website?url=${Uri.encode(url)}"
 }

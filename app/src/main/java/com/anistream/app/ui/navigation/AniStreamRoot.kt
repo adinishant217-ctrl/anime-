@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +34,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.anistream.app.di.AppContainer
+import com.anistream.app.feature.websitehub.data.WebsiteBrowsingData
+import com.anistream.app.feature.websitehub.ui.WebsiteBrowserScreen
+import com.anistream.app.feature.websitehub.ui.WebsiteHubScreen
+import com.anistream.app.feature.websitehub.viewmodel.WebsiteBrowserViewModel
+import com.anistream.app.feature.websitehub.viewmodel.WebsiteHubViewModel
 import com.anistream.app.ui.screen.details.DetailsScreen
 import com.anistream.app.ui.screen.details.DetailsViewModel
 import com.anistream.app.ui.screen.episodes.EpisodeListScreen
@@ -222,6 +228,7 @@ fun AniStreamRoot(container: AppContainer) {
                 ProfileScreen(
                     state = state,
                     onOpenLibrary = { navController.navigate(Routes.LIBRARY) },
+                    onOpenWebsiteHub = { navController.navigate(Routes.WEBSITE_HUB) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
@@ -242,6 +249,54 @@ fun AniStreamRoot(container: AppContainer) {
                     onClearSearchHistory = viewModel::clearSearchHistory,
                     onSaveJellyfin = viewModel::saveJellyfinConfig,
                     onClearJellyfin = viewModel::clearJellyfinConfig
+                )
+            }
+
+            composable(Routes.WEBSITE_HUB) {
+                val viewModel: WebsiteHubViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { WebsiteHubViewModel(container.websiteRepository) }
+                    }
+                )
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                val context = LocalContext.current
+                LaunchedEffect(state.openRequest) {
+                    val target = state.openRequest ?: return@LaunchedEffect
+                    viewModel.consumeOpenRequest()
+                    navController.navigate(Routes.websiteBrowser(target))
+                }
+                WebsiteHubScreen(
+                    state = state,
+                    onUrlChange = viewModel::onUrlChange,
+                    onOpenInput = viewModel::openInput,
+                    onSaveInput = viewModel::saveInput,
+                    onOpenUrl = viewModel::open,
+                    onRemoveSaved = viewModel::removeWebsite,
+                    onSaveRecent = viewModel::saveRecent,
+                    onClearRecent = viewModel::clearRecentVisits,
+                    onClearBrowsingData = {
+                        WebsiteBrowsingData.clearWebViewData(context)
+                        viewModel.clearBrowsingData()
+                    },
+                    onMessageShown = viewModel::consumeMessage,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = Routes.WEBSITE_BROWSER,
+                arguments = listOf(navArgument("url") { type = NavType.StringType })
+            ) { entry ->
+                val url = entry.arguments?.getString("url").orEmpty()
+                val viewModel: WebsiteBrowserViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer { WebsiteBrowserViewModel(container.websiteRepository) }
+                    }
+                )
+                WebsiteBrowserScreen(
+                    initialUrl = url,
+                    viewModel = viewModel,
+                    onExit = { navController.popBackStack() }
                 )
             }
 

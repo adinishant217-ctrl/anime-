@@ -11,6 +11,8 @@ import com.anistream.app.data.repository.SettingsRepositoryImpl
 import com.anistream.app.domain.repository.AnimeRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
+import com.anistream.app.feature.websitehub.data.DataStoreWebsiteRepository
+import com.anistream.app.feature.websitehub.data.WebsiteRepository
 import com.anistream.app.player.engine.Media3PlaybackEngine
 import com.anistream.app.player.engine.PlaybackEngine
 import com.anistream.app.player.provider.PlaybackProviderRegistry
@@ -77,6 +79,9 @@ class AppContainer(context: Context) {
     }
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepositoryImpl(appContext) }
+
+    /** Saved websites and recent visits for the Website Hub; local to this device. */
+    val websiteRepository: WebsiteRepository by lazy { DataStoreWebsiteRepository(appContext) }
 
     /**
      * Playback is independent from metadata.

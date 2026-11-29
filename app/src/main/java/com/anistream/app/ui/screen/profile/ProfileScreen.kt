@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import com.anistream.app.ui.component.StatBlock
 fun ProfileScreen(
     state: ProfileUiState,
     onOpenLibrary: () -> Unit,
+    onOpenWebsiteHub: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Column(
@@ -142,6 +144,12 @@ fun ProfileScreen(
                     title = "Library",
                     subtitle = "Watchlist, history and resume",
                     onClick = onOpenLibrary
+                )
+                ProfileMenuRow(
+                    icon = Icons.Filled.Language,
+                    title = "Website Hub",
+                    subtitle = "Open any website inside AniStream",
+                    onClick = onOpenWebsiteHub
                 )
                 ProfileMenuRow(
                     icon = Icons.Filled.Settings,
