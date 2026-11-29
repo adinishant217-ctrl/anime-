@@ -1,67 +1,64 @@
 # Playback providers
 
-AniStream separates catalogue metadata (Jikan) from video playback. A playback
-provider is the only thing that may turn an episode into a stream, and it may
-only return sources it is allowed to use.
+AniStream separates catalogue and episode data (AniList + Anivexa) from video
+playback. A playback provider is the only thing that may turn an episode into a
+stream, and it may only return sources it is allowed to use.
 
-## Why episodes did not play before
+## What is bundled
 
-`AppContainer` built `PlaybackProviderRegistry(emptyList())`. Jikan returns
-metadata and a JustWatch redirect link; it has no video field. With no provider
-registered, every episode resolved to `PlaybackKind.UNAVAILABLE`, so the player
-showed its honest "no playable source" screen and the official provider links.
-Nothing was broken in Media3 — there was simply no authorized source to hand it.
+`PlaybackProviderRegistry(listOf(AuthorizedMediaSourceProvider(...)))`.
 
-## Candidates reviewed (November 2026)
+`AuthorizedMediaSourceProvider` (`player/provider/usermedia/`) looks up a direct
+media URL the user saved for that exact episode and returns it as a native Media3
+source. Nothing is scraped, decrypted, proxied or guessed.
 
-| Candidate | Documented API | Third-party playback allowed | Auth | Direct video | Embedding | Verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Jellyfin** | Yes — official OpenAPI (`api.jellyfin.org`), official SDKs | Yes — designed for third-party clients; user owns the server | API key created by the user | Yes — `/Videos/{id}/stream` (direct) and `/Videos/{id}/master.m3u8` (HLS) | N/A, native | **Integrated** |
-| Crunchyroll | No public API; community clients reverse-engineer it | No — Terms forbid automated access, scraping, deep-linking and circumvention | Account, DRM | DRM-protected DASH; no public playback contract | No public embed contract; player pages block framing | Rejected |
-| Consumet | Self-hosted scraper ("scrapes data from various websites"); public API discontinued | No — explicitly unaffiliated with the sites it scrapes | None | Extracted from third-party pages | n/a | Rejected |
-| Netflix / HIDIVE / Tubi / Pluto TV / RetroCrush | None public | No | Account / region | DRM | Not offered | Not integrable |
-| YouTube (official anime channels) | Yes — Data API + IFrame Player API | Embedding is allowed per video; downloading is not | API key | IFrame embed only | Yes, on the web | Not implemented: no reliable metadata link from a MAL id to a licensed full episode, and trailers are not episodes |
-| MyAnimeList / AniList / Jikan / Kitsu | Yes | n/a | None | No video fields | n/a | Metadata only |
-| Internet Archive | Yes | Item-dependent | None | Progressive files | Yes | Not implemented: per-item rights vary, so it cannot be presented as an authorized anime catalogue |
+- Accepted: `.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov` over
+  http(s). The MIME type comes from the saved record or from the file extension.
+- Rejected: any other URL, including provider/embed pages. The player explains
+  why instead of loading a page and hoping it plays.
+- Stored per `(animeSlug, episodeNumber)` in the `episode_media_source` table, so
+  one saved file never leaks into another episode.
+- With nothing saved, the registry returns an explicit `UNAVAILABLE` result and
+  the UI offers the official streaming links from AniList.
 
-The rule applied throughout: a public website is not permission to use its video
-streams. Only Jellyfin satisfies both "documented API" and "playback explicitly
-permitted".
+## Why Anivexa's stream routes are not used
 
-## Jellyfin provider
+Anivexa's `/watch` and `/stream` routes exist, but no provider behind them is
+authorized and their extraction is out of bounds for this app:
 
-Files: `app/src/main/java/com/anistream/app/player/provider/jellyfin/`
+| Signal in Anivexa | Why it is not used |
+| --- | --- |
+| All 13 providers scrape third-party streaming sites | No licence or permission from those sites; a public website is not permission to use its streams |
+| `extractors/` decrypts AES-128-CBC / AES-GCM payloads | Encrypted-manifest decryption is prohibited |
+| FlixCloud `.png`/`.webp` HLS segments XOR-unwrapped, WASM-derived keys | Segment obfuscation removal is prohibited |
+| `anihq.js` rotates an anti-bot nonce scraped from the home page, spoofs a desktop UA | Anti-bot bypass and header spoofing are prohibited |
+| 11 of 13 providers 403'd during verification | Not dependable even if it were permitted |
 
-- `JellyfinConfig` — server URL normalization (`host:8096`, `http(s)://…`,
-  optional path prefix) and the `Authorization: MediaBrowser Token="…"` header.
-  The key is created by the user in Jellyfin's dashboard and stored only in the
-  app's DataStore.
-- `HttpJellyfinApi` — read-only calls against documented endpoints:
-  - `GET /Items?searchTerm=…&includeItemTypes=Series,Movie&recursive=true`
-  - `GET /Shows/{id}/Episodes?fields=MediaSources`
-  - `GET /Items/{id}?fields=MediaSources`
-  - `401/403` → `JellyfinAuthException`; other non-2xx → `JellyfinHttpException`.
-- `JellyfinMatching` — normalized title scoring (exact → containment → token
-  overlap, minimum 0.6) and episode selection by `IndexNumber`, preferring the
-  earliest season when numbers repeat. No match is reported, never guessed.
-- `JellyfinPlaybackProvider` — resolves the series, the episode file and returns:
-  - direct play when the container is `mp4/m4v/mkv/webm/mov/ts` and the server
-    allows it: `GET /Videos/{id}/stream?static=true&MediaSourceId=…`
-  - otherwise HLS: `GET /Videos/{id}/master.m3u8?MediaSourceId=…&VideoCodec=h264&…`
-  - both with the Jellyfin auth header and AniStream's user agent; the player
-    applies headers to playlists and segments through Media3's data source.
+Anivexa's own README documents client-side FlixCloud manifest decryption, so this
+is a deliberate property of the API, not an implementation detail.
 
-Nothing is written to the Jellyfin server: no playback reports, no scrobbling,
-no library changes.
+## Media3 behaviour
 
-### Limitations
+Unchanged from the previous architecture:
 
-- Only files the user's server already holds can play; AniStream does not
-  acquire content.
-- Season handling is index-based. A library with absolute numbering across
-  seasons (for example a single-season One Piece rip) matches by
-  `IndexNumber`; a library that restarts numbering per season prefers season 1.
-- A Jellyfin API key grants broad read access; users should create a dedicated
-  key and remove it from **Settings → Playback provider** when done.
-- HLS transcoding depends on the server's encoder; if it is disabled the player
-  reports the HTTP/decoder error instead of retrying endlessly.
+- `Media3PlaybackEngine` owns a single `ExoPlayer` with `DefaultHttpDataSource`
+  (15 s connect, 20 s read, cross-protocol redirects) and exposes a
+  `PlaybackEngineState` flow (ready, playing, buffering, position, duration,
+  error, audio/subtitle tracks).
+- `PlayerView` renders the surface; `PlayerScreen` keeps the existing controls,
+  quality dialog, track dialogs, fullscreen/orientation handling and resume
+  notice.
+- Progress is saved every 5 s while playing, on pause and on exit; resume starts
+  from the saved position when it is more than 10 s in and not near the end.
+- Errors are mapped to readable messages (network, HTTP status, decoder,
+  malformed manifest) and the player offers retry; it never shows a playable
+  state without a source.
+- Subtitles are whatever the authorized source or manifest supplies; the track
+  dialog lists them, and nothing is fetched from a third party.
+
+## Adding an authorized provider later
+
+Implement `PlaybackProvider` (or a `PlaybackSourceCatalog` and use
+`CatalogPlaybackProvider`) and register it in `AppContainer.playbackProviders`.
+Enabling it requires being able to state why that provider is authorized — that is
+the bar Anivexa's providers do not clear.
