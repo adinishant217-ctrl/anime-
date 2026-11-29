@@ -1,5 +1,6 @@
 package com.anistream.app.player
 
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anistream.app.player.engine.Media3PlaybackEngine
@@ -90,7 +91,7 @@ class Media3SamplePlaybackTest {
         try {
             instrumentation.runOnMainSync {
                 playback.prepare(
-                    url = video.toURI().toString(),
+                    url = Uri.fromFile(video).toString(),
                     startPositionMs = 0L,
                     headers = emptyMap(),
                     mimeType = "video/mp4"
