@@ -257,7 +257,24 @@ assuming:
 | 7 | Tenrai and Jellyfin removed | Done; no references remain in `app/src` |
 | 8 | Unrelated features preserved | Theme, search history, progress/resume, autoplay, official links, profile/library untouched |
 
-## 10. Known limitations
+## 10. Build and test results
+
+| Item | Value |
+| --- | --- |
+| Branch | `experiment/anivexa-only-migration` (from `feat/real-episode-playback`, `548d1e2`) |
+| Commit | `d6d5486` |
+| Unit tests | `./gradlew testDebugUnitTest` — **78 tests, 0 failures** |
+| Build | `./gradlew assembleDebug` — `BUILD SUCCESSFUL` |
+| Build workflow | `Android Build` run [`46316306761`](https://github.com/adinishant217-ctrl/anime-/actions/runs/46316306761) |
+| APK artifact | `AniStream-debug-apk` (`app-debug.apk`, 21,611,206 bytes, sha256 `8a3fc7328633b8f56f796849b93231d792def145b3bb8d4d62c1b086b5cf54a1`) |
+| Playback workflow | `Android Playback Test` run [`46315308860`](https://github.com/adinishant217-ctrl/anime-/actions/runs/46315308860) — emulator API 30 x86_64, `Media3SamplePlaybackTest` passed |
+
+Earlier runs in the same branch (`46312233443`, `46315950303`) failed and are kept
+as history: they exposed four real defects — a missing string helper, a wrong
+test assertion, lowercase enum casing (`Tv`), a MIME-only media source being
+rejected, and a `ftp://` address being coerced into `https://`. All are fixed.
+
+## 11. Known limitations
 
 - Anivexa has no catalogue route, so AniList remains a second HTTP dependency for
   metadata (documented above, not hidden).
