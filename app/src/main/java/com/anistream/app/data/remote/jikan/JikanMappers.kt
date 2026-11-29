@@ -20,11 +20,11 @@ private val dayOrder = listOf(
 )
 
 /** The provider's English title is friendlier in lists, but romaji is never empty. */
-private val JikanAnime.listTitle: String
+internal val JikanAnime.listTitle: String
     get() = title_english?.trim()?.takeIf { it.isNotEmpty() }
         ?: title.trim().ifEmpty { "Untitled" }
 
-private val JikanAnime.posterUrl: String?
+internal val JikanAnime.posterUrl: String?
     get() = images?.jpg?.large_image_url
         ?: images?.webp?.large_image_url
         ?: images?.jpg?.image_url

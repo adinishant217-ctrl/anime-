@@ -154,7 +154,7 @@ class JikanAnimeRemoteDataSource(
             hasNext = next
             page++
         }
-        all.distinctBy { it.mal_id }.toScheduleDays()
+        Result.success(all.distinctBy { it.mal_id }.toScheduleDays())
     }
 
     // ------------------------------------------------------------------ details
@@ -207,7 +207,9 @@ class JikanAnimeRemoteDataSource(
             } else {
                 ordered
             }
-            anime.toDetail(episodes = withMovie, episodesComplete = complete)
+            Result.success(
+                anime.toDetail(episodes = withMovie, episodesComplete = complete)
+            )
         }
     }
 
