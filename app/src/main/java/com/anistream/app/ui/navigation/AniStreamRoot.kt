@@ -239,7 +239,9 @@ fun AniStreamRoot(container: AppContainer) {
                     onThemeMode = viewModel::setThemeMode,
                     onAutoplayNext = viewModel::setAutoplayNext,
                     onPreferHighestQuality = viewModel::setPreferHighestQuality,
-                    onClearSearchHistory = viewModel::clearSearchHistory
+                    onClearSearchHistory = viewModel::clearSearchHistory,
+                    onSaveJellyfin = viewModel::saveJellyfinConfig,
+                    onClearJellyfin = viewModel::clearJellyfinConfig
                 )
             }
 

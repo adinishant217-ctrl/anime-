@@ -35,7 +35,9 @@ class SettingsRepositoryImpl(
                     ?: ThemeMode.MIDNIGHT,
                 autoplayNext = preferences[Keys.AUTOPLAY_NEXT] ?: true,
                 preferHighestQuality = preferences[Keys.PREFER_HIGHEST_QUALITY] ?: true,
-                searchHistory = decodeHistory(preferences[Keys.SEARCH_HISTORY])
+                searchHistory = decodeHistory(preferences[Keys.SEARCH_HISTORY]),
+                jellyfinServerUrl = preferences[Keys.JELLYFIN_SERVER_URL].orEmpty(),
+                jellyfinApiKey = preferences[Keys.JELLYFIN_API_KEY].orEmpty()
             )
         }
 
@@ -66,6 +68,21 @@ class SettingsRepositoryImpl(
         context.settingsDataStore.edit { it.remove(Keys.SEARCH_HISTORY) }
     }
 
+    override suspend fun setJellyfinServer(url: String) {
+        context.settingsDataStore.edit { it[Keys.JELLYFIN_SERVER_URL] = url.trim() }
+    }
+
+    override suspend fun setJellyfinApiKey(key: String) {
+        context.settingsDataStore.edit { it[Keys.JELLYFIN_API_KEY] = key.trim() }
+    }
+
+    override suspend fun clearJellyfinConfig() {
+        context.settingsDataStore.edit {
+            it.remove(Keys.JELLYFIN_SERVER_URL)
+            it.remove(Keys.JELLYFIN_API_KEY)
+        }
+    }
+
     private fun decodeHistory(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
@@ -76,6 +93,8 @@ class SettingsRepositoryImpl(
         val AUTOPLAY_NEXT = booleanPreferencesKey("autoplay_next")
         val PREFER_HIGHEST_QUALITY = booleanPreferencesKey("prefer_highest_quality")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        val JELLYFIN_SERVER_URL = stringPreferencesKey("jellyfin_server_url")
+        val JELLYFIN_API_KEY = stringPreferencesKey("jellyfin_api_key")
     }
 
     private companion object {

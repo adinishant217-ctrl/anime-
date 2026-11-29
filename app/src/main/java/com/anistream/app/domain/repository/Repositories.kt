@@ -69,4 +69,12 @@ interface SettingsRepository {
     suspend fun setPreferHighestQuality(enabled: Boolean)
     suspend fun addSearchQuery(query: String)
     suspend fun clearSearchHistory()
+
+    /** Saves the address of the user's Jellyfin server for direct playback. */
+    suspend fun setJellyfinServer(url: String)
+
+    /** Saves the Jellyfin API key the user created; it never leaves this device. */
+    suspend fun setJellyfinApiKey(key: String)
+
+    suspend fun clearJellyfinConfig()
 }

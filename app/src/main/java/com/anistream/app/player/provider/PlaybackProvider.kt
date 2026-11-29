@@ -92,6 +92,10 @@ class PlaybackProviderRegistry(
         preferredQuality: String?,
         preferHighestQuality: Boolean
     ): PlaybackResolution {
+        // A configured provider that could not serve this episode knows more than
+        // the generic message does (wrong library, server offline, missing file),
+        // so keep the first explanation it gives.
+        var providerReason: String? = null
         for (provider in providers) {
             val resolution = runCatching { provider.resolve(request) }.getOrNull()
             if (resolution != null && resolution.isPlayable) {
@@ -101,6 +105,16 @@ class PlaybackProviderRegistry(
                     preferHighestQuality = preferHighestQuality
                 )
             }
+            if (providerReason == null && !resolution?.unavailableReason.isNullOrBlank()) {
+                providerReason = resolution?.unavailableReason
+            }
+        }
+        val fallback = if (request.officialLinks.isEmpty()) {
+            "No authorized playback provider has this episode. AniStream shows metadata " +
+                "only and never scrapes or extracts video links."
+        } else {
+            "No authorized playback provider has this episode. Use the official provider " +
+                "links below to watch it where it is licensed."
         }
         return PlaybackResolution(
             kind = PlaybackKind.UNAVAILABLE,
@@ -108,13 +122,7 @@ class PlaybackProviderRegistry(
             embeddedSources = emptyList(),
             providers = emptyList(),
             headers = emptyMap(),
-            unavailableReason = if (request.officialLinks.isEmpty()) {
-                "No authorized playback provider is configured for this episode. " +
-                    "AniStream shows metadata only and never scrapes or extracts video links."
-            } else {
-                "No authorized playback provider is configured for this episode. " +
-                    "Use the official provider links below to watch it where it is licensed."
-            }
+            unavailableReason = listOfNotNull(providerReason, fallback).distinct().joinToString(" ")
         )
     }
 

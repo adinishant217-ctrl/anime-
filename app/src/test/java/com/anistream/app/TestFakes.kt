@@ -174,6 +174,18 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun clearSearchHistory() {
         state.value = state.value.copy(searchHistory = emptyList())
     }
+
+    override suspend fun setJellyfinServer(url: String) {
+        state.value = state.value.copy(jellyfinServerUrl = url.trim())
+    }
+
+    override suspend fun setJellyfinApiKey(key: String) {
+        state.value = state.value.copy(jellyfinApiKey = key.trim())
+    }
+
+    override suspend fun clearJellyfinConfig() {
+        state.value = state.value.copy(jellyfinServerUrl = "", jellyfinApiKey = "")
+    }
 }
 
 class FakePlaybackEngine : PlaybackEngine {

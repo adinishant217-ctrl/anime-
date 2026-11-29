@@ -66,15 +66,20 @@ extension point:
   saving and autoplay.
 - An expired temporary source is re-resolved once before the error UI is shown.
 
-**No authorized playback provider is bundled.** Jikan publishes metadata only,
-and no free anime streaming service documents a third-party playback API, so the
-registry returns an explicit `UNAVAILABLE` result. The player then explains that
-nothing can be played, lists the title's official providers, and opens them
-outside the app. AniStream never scrapes a page, extracts an `m3u8`, or bypasses
-DRM, authentication, anti-bot protection or geo-restrictions, and it never shows
-a fake player.
+**Bundled provider: Jellyfin.** Jikan publishes metadata only and no free anime
+streaming service documents a third-party playback API (see
+[docs/PLAYBACK.md](docs/PLAYBACK.md) for the provider review). The one authorized
+direct-playback path AniStream ships is the user's own Jellyfin library: add the
+server address and an API key in **Settings → Playback provider**, and episodes
+that exist in that library play in the native Media3 player, direct-play or HLS.
 
-Adding a provider later is one class plus one line in `AppContainer`; no screen,
+With no Jellyfin server configured, every episode resolves to an explicit
+`UNAVAILABLE` result. The player then explains that nothing can be played, lists
+the title's official providers, and opens them outside the app. AniStream never
+scrapes a page, extracts an `m3u8`, or bypasses DRM, authentication, anti-bot
+protection or geo-restrictions, and it never shows a fake player.
+
+Adding another provider is one class plus one line in `AppContainer`; no screen,
 ViewModel or metadata code changes.
 
 ### UI
@@ -168,10 +173,15 @@ Run remotely by the workflow:
   failure and invalid slugs.
 - Playback source resolution: direct media detection, MIME types, provider-page
   classification, headers, quality ordering and unavailable sources.
-- Playback provider registry: authorized provider wins, embed fallback, and an
-  explicit unavailable result with official links when no provider is configured.
-- Player states: native preparation, provider fallback, one automatic re-resolve
-  after a native playback error, and metadata-only episodes.
+- Jellyfin provider: title/episode matching, direct-play vs HLS URL construction,
+  unconfigured and invalid servers, missing titles/episodes, network and auth
+  failures, movie entries, and the provider headers sent to Media3.
+- Playback provider registry: provider discovery order, throwing providers,
+  unplayable resolutions, a configured provider's own explanation, quality
+  preference never adding sources, and the official-link fallback.
+- Player states: native preparation, provider-labelled direct playback, provider
+  fallback, one automatic re-resolve after a native playback error, and
+  metadata-only episodes.
 - Library repository (progress, completion, resume preservation, watchlist).
 - Room DAOs under Robolectric (history, resume, completion, watchlist).
 - ViewModel state for Home, Search, Details and Player.
@@ -185,12 +195,17 @@ Run remotely by the workflow:
 
 AniStream does not host, re-encode or proxy video. It reads public metadata from
 Jikan (data © MyAnimeList contributors) and plays video only from sources that an
-authorized playback provider publishes. Official provider links open in the
-user's browser or the provider's app under that provider's own terms.
+authorized playback provider publishes. The bundled Jellyfin provider streams
+files from a server the user owns or may access, using Jellyfin's documented
+API. Official provider links open in the user's browser or the provider's app
+under that provider's own terms.
 
 Playback has not been verified on a physical Android device or emulator in this
-environment, because no authorized playback provider exists to test against.
-The metadata paths and the player's unavailable state are the verified surfaces.
+environment: there is no Android runtime here and no Jellyfin library with
+licensed anime to test against. The provider's resolution logic is covered by
+unit tests against a fake Jellyfin client, and the player itself is the existing
+Media3 implementation. Treat end-to-end playback as unverified until it is run
+on a device with a configured library.
 
 ## Credits
 

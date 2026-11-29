@@ -102,6 +102,28 @@ class PlayerViewModelTest {
         }
 
     @Test
+    fun `direct playback names the provider that supplied the stream`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val expected = PlaybackResolver()
+                .resolve(TestData.directEpisode(), preferredQuality = null, preferHighestQuality = true)
+                .sources
+                .first()
+                .providerName
+            val (providers, _) = registryFor(TestData.directEpisode())
+
+            val viewModel = viewModel(
+                FakeAnimeRepository(),
+                FakeLibraryRepository(),
+                providers,
+                FakePlaybackEngine(),
+                this
+            )
+            advanceUntilIdle()
+
+            assertEquals(expected, viewModel.state.value.sourceProviderName)
+        }
+
+    @Test
     fun `native playback error asks the provider once more`() =
         runTest(mainDispatcherRule.testDispatcher) {
             val engine = FakePlaybackEngine()

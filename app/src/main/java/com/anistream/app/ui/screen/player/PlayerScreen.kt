@@ -195,7 +195,12 @@ private fun PlaybackSurface(
             PlayerTopBar(
                 title = state.animeTitle,
                 subtitle = state.episode?.let { episode ->
-                    "${episodeLabel(episode.number)} · ${episode.displayTitle}"
+                    buildString {
+                        append(episodeLabel(episode.number))
+                        append(" · ")
+                        append(episode.displayTitle)
+                        state.sourceProviderName?.let { append(" · via ").append(it) }
+                    }
                 },
                 onBack = onBack,
                 trailing = {
@@ -667,7 +672,8 @@ private fun UnavailableSourceScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = state.unavailableReason
-                    ?: "No authorized playback provider is configured for this episode.",
+                    ?: "No authorized playback provider is configured for this episode. " +
+                        "Add your Jellyfin library in Settings to play episodes you own.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

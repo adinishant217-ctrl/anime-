@@ -128,5 +128,7 @@ poster. This is labelled as artwork, not a banner.
 - No user accounts, watch progress or recommendations.
 
 Because of that, AniStream treats Jikan as metadata only. Playback goes through
-`PlaybackProvider`; when no authorized provider is configured the player reports
-that honestly and offers the official provider links instead of a fake stream.
+`PlaybackProvider`. The bundled provider is Jellyfin (a documented API for the
+user's own library, configured in Settings); with no library configured, or no
+matching file, the player reports that honestly and offers the official provider
+links instead of a fake stream. See [PLAYBACK.md](PLAYBACK.md).

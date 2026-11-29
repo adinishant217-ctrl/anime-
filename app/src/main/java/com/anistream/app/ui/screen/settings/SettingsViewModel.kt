@@ -43,4 +43,15 @@ class SettingsViewModel(
     fun clearSearchHistory() {
         viewModelScope.launch { settingsRepository.clearSearchHistory() }
     }
+
+    fun saveJellyfinConfig(serverUrl: String, apiKey: String) {
+        viewModelScope.launch {
+            settingsRepository.setJellyfinServer(serverUrl)
+            settingsRepository.setJellyfinApiKey(apiKey)
+        }
+    }
+
+    fun clearJellyfinConfig() {
+        viewModelScope.launch { settingsRepository.clearJellyfinConfig() }
+    }
 }
