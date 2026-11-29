@@ -161,7 +161,7 @@ class JellyfinPlaybackProviderTest {
     @Test
     fun `an invalid configured address never reaches the network`() = runTest {
         val api = FakeJellyfinApi(series = listOf(JellyfinItem("s1", "Cowboy Bebop", false)))
-        val badConfig = JellyfinConfig("not a url", "key")
+        val badConfig = JellyfinConfig.from("not a url", "key")
 
         val resolution = provider(api) { badConfig }.resolve(request())!!
 

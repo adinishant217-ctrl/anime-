@@ -28,9 +28,14 @@ data class JellyfinConfig(
         )
 
     companion object {
+        /**
+         * Returns the configured connection whenever both fields are filled, even
+         * if the address is malformed: the provider then reports that specific
+         * problem instead of a generic "no provider" message.
+         */
         fun from(serverUrl: String?, apiKey: String?): JellyfinConfig? {
             val config = JellyfinConfig(serverUrl.orEmpty().trim(), apiKey.orEmpty().trim())
-            return config.takeIf { it.isComplete && it.baseUrl != null }
+            return config.takeIf { it.isComplete }
         }
     }
 }
