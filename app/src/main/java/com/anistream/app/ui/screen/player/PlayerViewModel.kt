@@ -3,20 +3,21 @@ package com.anistream.app.ui.screen.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
-import com.anistream.app.core.common.EpisodeNumbers
+import com.anistream.app.core.common.EpisodeSlug
 import com.anistream.app.core.common.toUserMessage
 import com.anistream.app.domain.model.AnimeDetail
 import com.anistream.app.domain.model.Episode
-import com.anistream.app.domain.model.EpisodeDetail
+import com.anistream.app.domain.model.OfficialLink
 import com.anistream.app.domain.model.StreamProvider
 import com.anistream.app.domain.repository.AnimeRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
 import com.anistream.app.player.engine.PlaybackEngine
+import com.anistream.app.player.provider.PlaybackProviderRegistry
+import com.anistream.app.player.provider.PlaybackRequest
 import com.anistream.app.player.source.EmbeddedPlaybackSource
 import com.anistream.app.player.source.PlaybackKind
 import com.anistream.app.player.source.PlaybackResolution
-import com.anistream.app.player.source.PlaybackResolver
 import com.anistream.app.player.state.PlaybackEngineState
 import com.anistream.app.player.state.TrackKind
 import com.anistream.app.player.state.TrackOption
@@ -35,10 +36,10 @@ data class PlayerUiState(
     val animeCoverUrl: String? = null,
     val detail: AnimeDetail? = null,
     val episode: Episode? = null,
-    val episodeDetail: EpisodeDetail? = null,
     val sourceAvailable: Boolean = false,
     val unavailableReason: String? = null,
     val providers: List<StreamProvider> = emptyList(),
+    val officialLinks: List<OfficialLink> = emptyList(),
     val playbackKind: PlaybackKind = PlaybackKind.UNAVAILABLE,
     val embeddedSources: List<EmbeddedPlaybackSource> = emptyList(),
     val selectedEmbeddedSource: EmbeddedPlaybackSource? = null,
@@ -68,7 +69,7 @@ class PlayerViewModel(
     private val animeRepository: AnimeRepository,
     private val libraryRepository: LibraryRepository,
     private val settingsRepository: SettingsRepository,
-    private val sourceResolver: PlaybackResolver,
+    private val playbackProviders: PlaybackProviderRegistry,
     private val engine: PlaybackEngine,
     private val applicationScope: CoroutineScope
 ) : ViewModel() {
@@ -80,7 +81,6 @@ class PlayerViewModel(
 
     private var currentDetail: AnimeDetail? = null
     private var currentEpisode: Episode? = null
-    private var currentEpisodeDetail: EpisodeDetail? = null
     private var currentResolution: PlaybackResolution? = null
     private var preferredQuality: String? = null
     private var preferHighestQuality = true
@@ -147,41 +147,45 @@ class PlayerViewModel(
             } else {
                 animeRepository.getAnimeDetail(animeSlug)
             }
-            val episodeResult = animeRepository.getEpisode(episodeSlug)
             val detail = detailResult.getOrNull()
-            val episodeDetail = episodeResult.getOrNull()
+            val episode = detail?.episodes?.firstOrNull { it.slug == episodeSlug }
+                ?: EpisodeSlug.number(episodeSlug)?.let { number ->
+                    Episode(
+                        slug = episodeSlug,
+                        title = "Episode $number",
+                        number = number,
+                        displayTitle = "Episode $number"
+                    )
+                }
 
-            if (detail == null || episodeDetail == null) {
+            if (detail == null || episode == null) {
                 engine.stop()
                 _state.update {
                     it.copy(
                         loading = false,
                         episodeSwitchLoading = false,
-                        error = (detailResult.exceptionOrNull() ?: episodeResult.exceptionOrNull())
-                            ?.toUserMessage()
-                            ?: "This episode could not be loaded."
+                        error = detailResult.exceptionOrNull()?.toUserMessage()
+                            ?: "This episode is not in the metadata catalogue."
                     )
                 }
                 return@launch
             }
 
-            val number = EpisodeNumbers.extract(episodeDetail.title)
-            val episode = detail.episodes.firstOrNull { it.slug == episodeSlug }
-                ?: Episode(
-                    slug = episodeSlug,
-                    title = episodeDetail.title,
-                    number = number,
-                    date = episodeDetail.releaseTime,
-                    url = episodeDetail.url,
-                    displayTitle = EpisodeNumbers.cleanTitle(episodeDetail.title, number)
-                )
-
             currentDetail = detail
             currentEpisode = episode
-            currentEpisodeDetail = episodeDetail
 
-            val resolution = sourceResolver.resolve(
-                episode = episodeDetail,
+            // Playback is resolved by an authorized provider, never by the
+            // metadata catalogue. With no provider configured this is an
+            // explicit unavailable result, not an invented stream.
+            val resolution = playbackProviders.resolve(
+                request = PlaybackRequest(
+                    animeId = detail.slug,
+                    animeTitle = detail.title,
+                    episodeNumber = episode.number,
+                    episodeTitle = episode.displayTitle,
+                    episodePageUrl = episode.url,
+                    officialLinks = detail.officialLinks
+                ),
                 preferredQuality = preferredQuality,
                 preferHighestQuality = preferHighestQuality
             )
@@ -202,18 +206,16 @@ class PlayerViewModel(
             }
 
             val listIndex = detail.episodes.indexOfFirst { it.slug == episode.slug }
-            val nextSlug = episodeDetail.nextEpisodeSlug
-                ?: if (listIndex in 0 until detail.episodes.lastIndex) {
-                    detail.episodes[listIndex + 1].slug
-                } else {
-                    null
-                }
-            val previousSlug = episodeDetail.previousEpisodeSlug
-                ?: if (listIndex > 0) {
-                    detail.episodes[listIndex - 1].slug
-                } else {
-                    null
-                }
+            val nextSlug = if (listIndex in 0 until detail.episodes.lastIndex) {
+                detail.episodes[listIndex + 1].slug
+            } else {
+                null
+            }
+            val previousSlug = if (listIndex > 0) {
+                detail.episodes[listIndex - 1].slug
+            } else {
+                null
+            }
 
             _state.update {
                 it.copy(
@@ -224,10 +226,10 @@ class PlayerViewModel(
                     animeCoverUrl = detail.coverUrl,
                     detail = detail,
                     episode = episode,
-                    episodeDetail = episodeDetail,
                     sourceAvailable = resolution.isNative,
                     unavailableReason = resolution.unavailableReason,
                     providers = resolution.providers,
+                    officialLinks = detail.officialLinks,
                     playbackKind = resolution.kind,
                     embeddedSources = resolution.embeddedSources,
                     selectedEmbeddedSource = resolution.embeddedSources.firstOrNull(),
@@ -346,24 +348,20 @@ class PlayerViewModel(
     fun nextEpisode() {
         val detail = currentDetail ?: return
         val episode = currentEpisode ?: return
-        val explicitSlug = currentEpisodeDetail?.nextEpisodeSlug
         val index = detail.episodes.indexOfFirst { it.slug == episode.slug }
-        val fallbackSlug = if (index in 0 until detail.episodes.lastIndex) {
+        val slug = if (index in 0 until detail.episodes.lastIndex) {
             detail.episodes[index + 1].slug
         } else {
             null
         }
-        val slug = explicitSlug ?: fallbackSlug
         if (!slug.isNullOrBlank()) loadEpisode(slug)
     }
 
     fun previousEpisode() {
         val detail = currentDetail ?: return
         val episode = currentEpisode ?: return
-        val explicitSlug = currentEpisodeDetail?.previousEpisodeSlug
         val index = detail.episodes.indexOfFirst { it.slug == episode.slug }
-        val fallbackSlug = if (index > 0) detail.episodes[index - 1].slug else null
-        val slug = explicitSlug ?: fallbackSlug
+        val slug = if (index > 0) detail.episodes[index - 1].slug else null
         if (!slug.isNullOrBlank()) loadEpisode(slug)
     }
 
@@ -420,8 +418,9 @@ class PlayerViewModel(
             !_state.value.loading &&
             !_state.value.episodeSwitchLoading
         ) {
-            // A temporary CDN URL commonly expires with a 403/404. Resolve the
-            // episode once more, then let the normal error UI handle a repeat.
+            // A temporary CDN URL commonly expires with a 403/404. Ask the
+            // playback provider once more, then let the normal error UI handle
+            // a repeat.
             autoRefreshUsed = true
             loadEpisodeInternal(requestedEpisodeSlug, allowResume = true, isAutoRefresh = true)
             return

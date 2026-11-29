@@ -51,6 +51,7 @@ import com.anistream.app.player.source.PlaybackKind
 import com.anistream.app.player.state.TrackOption
 import com.anistream.app.ui.common.episodeLabel
 import com.anistream.app.ui.common.findActivity
+import com.anistream.app.ui.common.openExternalUrl
 import com.anistream.app.ui.common.formatClock
 import com.anistream.app.ui.component.ErrorState
 
@@ -624,6 +625,7 @@ private fun UnavailableSourceScreen(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -665,27 +667,11 @@ private fun UnavailableSourceScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = state.unavailableReason
-                    ?: "This episode does not expose a direct source or a recognized provider player.",
+                    ?: "No authorized playback provider is configured for this episode.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-
-            val qualities = state.episodeDetail?.qualities.orEmpty()
-            if (qualities.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "Qualities reported by the catalogue",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = qualities.joinToString(" · ") { it.label },
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center
-                )
-            }
 
             val providerNames = state.providers.map { it.name }.distinct()
             if (providerNames.isNotEmpty()) {
@@ -698,15 +684,36 @@ private fun UnavailableSourceScreen(
                 )
             }
 
+            if (state.officialLinks.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = "Watch on an official provider",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Spacer(Modifier.height(8.dp))
+                state.officialLinks.forEach { link ->
+                    OutlinedButton(
+                        onClick = { context.openExternalUrl(link.url) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 3.dp)
+                    ) {
+                        Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+
             Spacer(Modifier.height(18.dp))
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             ) {
                 Text(
-                    text = "The catalogue did not return a direct media source or a provider " +
-                        "player page for this episode. AniStream does not scrape, extract or " +
-                        "bypass provider players.",
+                    text = "Jikan supplies this title's metadata and episode list, but it does " +
+                        "not publish video streams. No authorized playback provider is bundled " +
+                        "with AniStream yet, so nothing is played here. AniStream never scrapes, " +
+                        "extracts or bypasses provider players, and official links open outside " +
+                        "the app under that provider's own terms.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)

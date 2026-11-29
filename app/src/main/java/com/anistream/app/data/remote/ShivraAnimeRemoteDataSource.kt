@@ -59,6 +59,11 @@ class ShivraAnimeRemoteDataSource(
 
     override suspend fun fetchCompleted(page: Int): Result<PagedAnime> = paged(page) { api.completed(page) }
 
+    // This source is removed once the Jikan metadata integration is verified.
+    override suspend fun fetchPopular(page: Int): Result<PagedAnime> = paged(page) { api.ongoing(page) }
+
+    override suspend fun fetchUpcoming(page: Int): Result<PagedAnime> = paged(page) { api.ongoing(page) }
+
     override suspend fun fetchGenres(): Result<List<Genre>> = request({ api.genres() }) { body ->
         decodeApiData<List<GenreDto>>(json, body).map { it.toDomain() }
     }

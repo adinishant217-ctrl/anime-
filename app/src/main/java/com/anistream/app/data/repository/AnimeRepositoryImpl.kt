@@ -17,6 +17,10 @@ class AnimeRepositoryImpl(
 
     override suspend fun getCompleted(page: Int): Result<PagedAnime> = remote.fetchCompleted(page)
 
+    override suspend fun getPopular(page: Int): Result<PagedAnime> = remote.fetchPopular(page)
+
+    override suspend fun getUpcoming(page: Int): Result<PagedAnime> = remote.fetchUpcoming(page)
+
     override suspend fun getGenres(): Result<List<Genre>> = remote.fetchGenres()
 
     override suspend fun getGenreAnime(slug: String, page: Int): Result<PagedAnime> =

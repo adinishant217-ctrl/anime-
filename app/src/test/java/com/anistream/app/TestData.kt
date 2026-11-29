@@ -5,6 +5,7 @@ import com.anistream.app.domain.model.AnimeSummary
 import com.anistream.app.domain.model.Episode
 import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
+import com.anistream.app.domain.model.OfficialLink
 import com.anistream.app.domain.model.StreamProvider
 import com.anistream.app.domain.model.StreamQuality
 
@@ -40,7 +41,11 @@ object TestData {
         studio = "Studio A",
         synopsis = "A test synopsis.",
         genres = listOf(Genre("Action", "action")),
-        episodes = listOf(episode(1), episode(2))
+        episodes = listOf(episode(1), episode(2)),
+        officialLinks = listOf(
+            OfficialLink("Crunchyroll", "https://www.crunchyroll.com/series/anime-a"),
+            OfficialLink("Netflix", "https://www.netflix.com/title/123")
+        )
     )
 
     fun directEpisode(): EpisodeDetail = EpisodeDetail(

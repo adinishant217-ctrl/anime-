@@ -22,6 +22,9 @@ import com.anistream.app.domain.repository.AnimeRepository
 import com.anistream.app.domain.repository.LibraryRepository
 import com.anistream.app.domain.repository.SettingsRepository
 import com.anistream.app.player.engine.PlaybackEngine
+import com.anistream.app.player.provider.PlaybackProvider
+import com.anistream.app.player.provider.PlaybackRequest
+import com.anistream.app.player.source.PlaybackResolution
 import com.anistream.app.player.state.PlaybackEngineState
 import com.anistream.app.player.state.TrackKind
 import com.anistream.app.player.state.TrackOption
@@ -32,6 +35,8 @@ import kotlinx.coroutines.flow.map
 class FakeAnimeRepository : AnimeRepository {
     var ongoing: PagedAnime = PagedAnime(emptyList(), 1, false)
     var completed: PagedAnime = PagedAnime(emptyList(), 1, false)
+    var popular: PagedAnime = PagedAnime(emptyList(), 1, false)
+    var upcoming: PagedAnime = PagedAnime(emptyList(), 1, false)
     var genres: List<Genre> = listOf(Genre("Action", "action"))
     var genreAnime: PagedAnime = ongoing
     var searchResult: SearchResult = SearchResult("", 0, emptyList())
@@ -47,6 +52,10 @@ class FakeAnimeRepository : AnimeRepository {
     override suspend fun getOngoing(page: Int): Result<PagedAnime> = result(ongoing)
 
     override suspend fun getCompleted(page: Int): Result<PagedAnime> = result(completed)
+
+    override suspend fun getPopular(page: Int): Result<PagedAnime> = result(popular)
+
+    override suspend fun getUpcoming(page: Int): Result<PagedAnime> = result(upcoming)
 
     override suspend fun getGenres(): Result<List<Genre>> = result(genres)
 
@@ -232,6 +241,21 @@ class FakePlaybackEngine : PlaybackEngine {
 
     override fun release() {
         released = true
+    }
+}
+
+class FakePlaybackProvider(
+    var resolution: PlaybackResolution? = null
+) : PlaybackProvider {
+    override val id: String = "fake"
+    override val displayName: String = "Fake provider"
+    var resolveCount: Int = 0
+    var lastRequest: PlaybackRequest? = null
+
+    override suspend fun resolve(request: PlaybackRequest): PlaybackResolution? {
+        resolveCount++
+        lastRequest = request
+        return resolution
     }
 }
 

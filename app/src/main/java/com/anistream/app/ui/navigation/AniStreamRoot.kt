@@ -317,7 +317,7 @@ fun AniStreamRoot(container: AppContainer) {
                                 animeRepository = container.animeRepository,
                                 libraryRepository = container.libraryRepository,
                                 settingsRepository = container.settingsRepository,
-                                sourceResolver = container.createPlaybackResolver(),
+                                playbackProviders = container.playbackProviders,
                                 engine = container.createPlaybackEngine(),
                                 applicationScope = container.applicationScope
                             )

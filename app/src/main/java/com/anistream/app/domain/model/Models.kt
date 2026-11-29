@@ -9,6 +9,7 @@ data class AnimeSummary(
     val slug: String,
     val title: String,
     val coverUrl: String? = null,
+    val bannerUrl: String? = null,
     val episodeLabel: String? = null,
     val totalEpisodes: String? = null,
     val rating: String? = null,
@@ -26,7 +27,18 @@ data class Episode(
     val number: Int,
     val date: String? = null,
     val url: String? = null,
-    val displayTitle: String = title
+    val displayTitle: String = title,
+    val thumbnailUrl: String? = null
+)
+
+/**
+ * A destination published by an authorized streaming provider, e.g. the
+ * Crunchyroll or Netflix entry for a title in the metadata catalogue. These
+ * are navigation targets, never extracted media URLs.
+ */
+data class OfficialLink(
+    val name: String,
+    val url: String
 )
 
 data class AnimeDetail(
@@ -34,6 +46,9 @@ data class AnimeDetail(
     val title: String,
     val japaneseTitle: String? = null,
     val coverUrl: String? = null,
+    val bannerUrl: String? = null,
+    val trailerUrl: String? = null,
+    val officialLinks: List<OfficialLink> = emptyList(),
     val score: String? = null,
     val producers: String? = null,
     val type: String? = null,
@@ -45,7 +60,8 @@ data class AnimeDetail(
     val synopsis: String? = null,
     val genres: List<Genre> = emptyList(),
     val episodes: List<Episode> = emptyList(),
-    val hasBatch: Boolean = false
+    val hasBatch: Boolean = false,
+    val episodesComplete: Boolean = true
 )
 
 data class StreamProvider(

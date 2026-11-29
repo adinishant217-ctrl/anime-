@@ -21,6 +21,8 @@ class AnimeRepositoryTest {
 
         val page = repository.getOngoing(3).getOrThrow()
         repository.getCompleted(2)
+        repository.getPopular(5)
+        repository.getUpcoming(6)
         repository.getGenreAnime("action", 4)
         repository.search("naruto")
         repository.getSchedule()
@@ -30,6 +32,8 @@ class AnimeRepositoryTest {
         assertEquals(3, page.page)
         assertEquals(3, remote.lastPage)
         assertEquals(2, remote.lastCompletedPage)
+        assertEquals(5, remote.lastPopularPage)
+        assertEquals(6, remote.lastUpcomingPage)
         assertEquals("action", remote.lastGenreSlug)
         assertEquals(4, remote.lastGenrePage)
         assertEquals("naruto", remote.lastSearchQuery)
@@ -50,6 +54,8 @@ class AnimeRepositoryTest {
     private class StubRemote : AnimeRemoteDataSource {
         var lastPage: Int = 0
         var lastCompletedPage: Int = 0
+        var lastPopularPage: Int = 0
+        var lastUpcomingPage: Int = 0
         var lastGenreSlug: String = ""
         var lastGenrePage: Int = 0
         var lastSearchQuery: String = ""
@@ -67,6 +73,16 @@ class AnimeRepositoryTest {
 
         override suspend fun fetchCompleted(page: Int): Result<PagedAnime> {
             lastCompletedPage = page
+            return result(PagedAnime(emptyList(), page, false))
+        }
+
+        override suspend fun fetchPopular(page: Int): Result<PagedAnime> {
+            lastPopularPage = page
+            return result(PagedAnime(emptyList(), page, false))
+        }
+
+        override suspend fun fetchUpcoming(page: Int): Result<PagedAnime> {
+            lastUpcomingPage = page
             return result(PagedAnime(emptyList(), page, false))
         }
 

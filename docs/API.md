@@ -1,213 +1,132 @@
-# Verified catalogue API reference
+# Metadata API reference
 
-AniStream talks to **ShivraAPI** at `https://shivraapi.my.id/otd`, the same data
-source used by the `anichi-cli` reference project. The upstream catalogue is
-Otakudesu (`https://otakudesu.blog/`). Everything below was checked against the
-live service on **24 November 2026** and against `anichi-cli/src/api.ts`,
-`types.ts`, `index.ts` and `player.ts`.
+AniStream reads catalogue metadata from **Jikan**, the open MyAnimeList API. This
+document records what was verified, what the app depends on, and what the API
+does not provide.
 
-The API requires no authentication, keys or cookies. `anichi-cli` enforces a
-600 ms gap between requests and caches responses for one hour. AniStream uses
-Retrofit/OkHttp with a 25 MB HTTP cache, a 400 ms search debounce and no
-background polling. It does not attempt to defeat rate limits.
+## Why the base URL is configurable
 
-## Envelope
+| Host | Status |
+| --- | --- |
+| `https://api.jikan.moe/v4` | **Discontinued.** Announced 14 Jun 2026, brownout 1 Sep 2026, shut down 1 Oct 2026 (`jikan-me/jikan-rest#613`). During verification on 29 Nov 2026 the host did not accept a TCP connection. |
+| `https://api.tenrai.org/v1` | **Used by default.** Maintained Jikan v4-compatible deployment. Free, no auth, no API key for the public tier. Live-verified 29 Nov 2026. |
+| Self-hosted Jikan REST | Works with the same client: change `JikanAnimeRemoteDataSource.DEFAULT_BASE_URL` (or pass a different base URL to `AppContainer`). |
 
-```json
-{
-  "meta": {
-    "status": true,
-    "code": 200,
-    "message": "Success",
-    "timestamp": "2026-11-24 19:56:00",
-    "source": "https://otakudesu.blog/"
-  },
-  "data": { }
-}
-```
+`jikan-me/jikan` v5.0.0 is a PHP **library**, not a hosted API. Anyone who wants
+the official implementation must run Jikan REST (Docker) themselves.
 
-`meta.status == false` means the request failed even with HTTP 200; `meta.message`
-is shown to the user. `data` is `null` on failure.
+## Endpoints used
 
-## Endpoints
+All paths are relative to `https://api.tenrai.org/v1/`. Every one below returned
+HTTP 200 with real data during verification.
 
-| Method | Path | Query | Verified result |
-| --- | --- | --- | --- |
-| GET | `/otd` | — | **404** `Endpoint tidak ditemukan.` The CLI's `getHome()` is unusable. |
-| GET | `/otd/ongoing` | `page` (1-based) | Anime list + pagination. |
-| GET | `/otd/completed` | `page` (1-based) | Anime list + pagination. |
-| GET | `/otd/anime/{slug}` | — | Full detail + `episode_list`. |
-| GET | `/otd/episode/{episode-slug}` | — | Episode metadata, stream providers, downloads. |
-| GET | `/otd/search` | `q` | Result list; **no page parameter**. |
-| GET | `/otd/genres` | — | Genre array in `data` (not an object). |
-| GET | `/otd/genres/{genre-slug}` | `page` (1-based) | Anime list + pagination. |
-| GET | `/otd/schedule` | — | Map keyed by Indonesian day names. |
-| GET | `/otd/batch/{slug}` | — | Batch download metadata; not used by AniStream playback. |
-| — | server/quality endpoint | — | **Does not exist.** `anichi-cli.getServer()` is a hard-coded failure stub. |
+| Use | Request |
+| --- | --- |
+| Airing now (Home, Explore, featured) | `GET seasons/now?page={n}&limit=25&sfw=true` |
+| Popular (Explore) | `GET top/anime?page={n}&limit=25&sfw=true` |
+| Upcoming (Explore) | `GET seasons/upcoming?page={n}&limit=25&sfw=true` |
+| Completed, best rated | `GET anime?status=complete&order_by=score&sort=desc&page={n}&limit=25&sfw=true` |
+| Genre browse | `GET anime?genres={malId}&order_by=popularity&sort=asc&page={n}&limit=25` |
+| Search | `GET anime?q={query}&order_by=members&sort=desc&page=1&limit=24` |
+| Genre list | `GET genres/anime` |
+| Weekly schedule | `GET schedules?page={n}&limit=25&sfw=true` |
+| Detail | `GET anime/{malId}/full` |
+| Episodes | `GET anime/{malId}/episodes?page={n}` (100 per page) |
 
-## List item (`ongoing`, `completed`, `genres/{slug}`)
+Observed scale during verification: completed ≈ 29,893 titles, popular
+(`top/anime`) ≈ 30,822, genres 78, currently airing 119 (5 schedule pages).
 
-```json
-{
-  "title": "Gensou Suikoden",
-  "slug": "genso-suikoden-sub-indo",
-  "url": "https://otakudesu.blog/anime/genso-suikoden-sub-indo/",
-  "cover": "https://otakudesu.blog/wp-content/uploads/2026/10/160352.jpg",
-  "day": "Sabtu",
-  "episode": "Episode 8",
-  "date": "25 Nov",
-  "total_episode": "12 Episode",
-  "rating": "7.48",
-  "status": "Ongoing",
-  "studio": "...",
-  "sinopsis": "...",
-  "genre": [{"name": "Action", "url": "..."}]
-}
-```
+### Pagination
 
-`pagination` only contains `current_page` and `per_page`; there is **no total
-page count**. AniStream treats a full page as "possibly more" and stops when a
-page comes back empty.
+- List endpoints return `pagination.has_next_page`, `current_page` and
+  `pagination.items.total`. The app maps these to `PagedAnime.hasNext`.
+- Lists are paged at 25 entries (`limit`), search at 24.
+- Episodes are read up to 5 pages (500 episodes). Beyond that the details screen
+  says it is showing the first 500.
+- The schedule is merged over at most 8 pages and grouped by `broadcast.day`.
 
-## Anime detail
-
-Fields actually returned: `title`, `japanese`, `skor`, `produser`, `tipe`,
-`status`, `total_episode`, `durasi`, `tanggal_rilis`, `studio`, `genre[]`,
-`synopsis`, `slug`, `url`, `cover`, `batch`, `episode_list[]`.
-
-Episode items: `title`, `slug`, `url`, `date`.
-
-Observed quirks:
-
-- `batch` is `[]` for many titles and an object with `slug` for others.
-- `episode_list` is ordered newest-first; AniStream sorts ascending by the
-  episode number parsed from the title.
-- `skor` and `tanggal_rilis` are frequently empty strings.
-- There is **no banner/backdrop, season, year, audio or language field**. The
-  poster `cover` is reused as the backdrop, and the UI only shows fields that
-  are non-empty.
-
-## Episode detail
+### Response shape
 
 ```json
 {
-  "title": "Gensou Suikoden Episode 8 Subtitle Indonesia",
-  "slug": "gsskd-episode-8-sub-indo",
-  "url": "https://otakudesu.blog/episode/...",
-  "waktu_rilis": "12:20 am",
-  "prev_episode": {"slug": "gsskd-episode-7-sub-indo", "url": "..."},
-  "next_episode": [],
-  "defaultstreaming": "https://desustream.net/dstream/odcdn/?id=...",
-  "stream": [
-    {
-      "quality": "360p",
-      "providers": [
-        {"provider": "filedon", "url": "https://filedon.co/embed/R7Asi8tDrH"},
-        {"provider": "vidhide", "url": "https://odvidhide.com/embed/qtnvaj9abr60"},
-        {"provider": "mega", "url": "https://mega.nz/embed/..."}
-      ]
-    }
-  ],
-  "downloads": [
-    {
-      "resolution": "Mp4 360p",
-      "size": "40.2 MB",
-      "links": [{"provider": "Pdrain", "url": "https://link.desustream.com/?id=..."}]
-    }
-  ]
+  "pagination": { "last_visible_page": 1, "has_next_page": false, "current_page": 1 },
+  "data": {
+    "mal_id": 1,
+    "title": "Cowboy Bebop",
+    "title_english": "Cowboy Bebop",
+    "type": "TV",
+    "episodes": 26,
+    "status": "Finished Airing",
+    "score": 8.75,
+    "aired": { "from": "1998-04-03T00:00:00+00:00", "string": "Apr 3, 1998 to Apr 24, 1999" },
+    "broadcast": { "day": "Saturdays", "time": "18:00" },
+    "images": { "jpg": { "large_image_url": "https://cdn.myanimelist.net/images/anime/4/19644l.jpg" } },
+    "streaming": [{ "name": "Crunchyroll", "url": "https://www.crunchyroll.com/..." }]
+  }
 }
 ```
 
-Observed quirks:
+### Episode shape
 
-- `next_episode` can be `[]` **or** an object; `prev_episode` is normally an
-  object. Both are handled generically.
-- `stream[].providers[]` are third-party **embed player pages** (`filedon`,
-  `vidhide`, `mega`, `odcdn`, `odstream`, `desustream`, Blogger video).
-- `defaultstreaming` is also an embed page.
-- No subtitle tracks, audio tracks, DRM metadata or direct media URLs are
-  returned.
-- Downloads are file-hosting pages behind `link.desustream.com` redirects.
-
-## Search
+`GET anime/1/episodes` returns 26 episodes for Cowboy Bebop:
 
 ```json
 {
-  "query": "naruto",
-  "total": 1,
-  "list": [
-    {
-      "title": "Boruto: Naruto Next Generations Subtitle Indonesia",
-      "slug": "borot-sub-indo",
-      "url": "...",
-      "cover": "...",
-      "status": "Drop",
-      "rating": "6.15",
-      "genre": ["Action", "Adventure"]
-    }
-  ]
+  "mal_id": 1,
+  "title": "Asteroid Blues",
+  "aired": "1998-10-24T00:00:00+00:00",
+  "filler": false,
+  "recap": false,
+  "url": "https://myanimelist.net/anime/1/Cowboy_Bebop/episode/1",
+  "images": { "jpg": { "image_url": "https://cdn.myanimelist.net/images/anime/..." } }
 }
 ```
 
-`genre` here is an array of **strings**, unlike the detail and genre endpoints
-which use objects. The mapper handles both. Search has no pagination.
+There is **no episode-number field** in the schema. This deployment sets
+`mal_id` to the episode number (confirmed 1…26 with matching `/episode/N` URLs);
+the client falls back to the entry's position in the chronological list when it
+does not. Episode identity in the app is `{malId}-ep-{number}`.
 
-## Schedule
+Note that `aired` values are not always in broadcast order (the provider mirrors
+MyAnimeList's data, where some dates are inconsistent), which is why the app
+orders by episode number instead of date.
 
-`data` is an object keyed by `senin`, `selasa`, `rabu`, `kamis`, `jumat`,
-`sabtu`, `minggu`; each value is an array of `{title, url, slug}`. Some days can
-be missing.
+## Artwork
 
-## Playback capability
+Real URLs verified with `curl` on 29 Nov 2026:
 
-The original CLI's real behaviour for these providers is important:
+| URL | Result |
+| --- | --- |
+| `https://cdn.myanimelist.net/images/anime/4/19644l.jpg` | `200`, `image/jpeg`, 35,865 bytes |
+| `https://cdn.myanimelist.net/images/anime/1015/138006.webp` | `200`, `image/webp` |
 
-- `src/index.ts` checks whether a provider URL contains `/embed/` or `player`
-  and, for those URLs, opens the page in the desktop browser. It does not hand
-  them to MPV.
-- `playUrl` in `src/player.ts` only invokes MPV for other URLs. MPV's optional
-  yt-dlp hook is a desktop-only extractor and is not an Android player.
-- When MPV/browser playback is unavailable, the CLI opens the provider page in
-  the browser. That is an embedded-player fallback, not native extraction.
+Image preference order: `jpg.large_image_url` → `webp.large_image_url` →
+`jpg.image_url` → `webp.image_url`.
 
-AniStream reproduces that documented workflow on Android:
+There is no banner field. The details header uses
+`trailer.images.maximum_image_url` (a 16:9 trailer frame) and falls back to the
+poster. This is labelled as artwork, not a banner.
 
-- Direct HTTP(S) media URLs ending in `.mp4`, `.m4v`, `.m3u8`, `.mpd`, `.mkv`,
-  `.webm` or `.mov` are played by Media3 ExoPlayer. Requests include the
-  episode-page `Referer` and a browser-compatible `User-Agent`; HLS, DASH and
-  progressive MIME types are supplied where known. Redirects, timeouts,
-  cancellation and one re-resolve after an expired-URL error are handled.
-- Recognized provider pages (`/embed`, `/player`, `/e/`, `/v/`, `/iframe`,
-  `/dstream`, `video.g`) are loaded top-level in the provider's own WebView
-  player. The resolver deliberately rejects an arbitrary HTML page instead of
-  presenting it as video. The user can switch providers, go fullscreen (when the
-  provider requests it), or open the page in the browser.
-- Anything else is explicitly unavailable. The app does not scrape, extract,
-  proxy or bypass DRM, authentication, anti-bot challenges, geo-restrictions or
-  provider access controls.
+## Rate limits and caching
 
-Key limitations:
+- Public tier: **4 requests/second** and **120 requests/minute per IP**.
+- The client spaces requests by 280 ms and retries a `429` once, honoring
+  `Retry-After` (clamped to 0.5–5 s).
+- `403` means an anti-abuse block for roughly 24 hours on that IP.
+- Higher limits are available with an `X-Server-Key` header. **Do not ship that
+  key in a mobile app**; it is a server credential.
+- TTL cache: lists and search 5 min, detail and schedule 30 min, genres 24 h.
+  Max 256 entries, in-memory per process, plus a 25 MB OkHttp disk cache for
+  conditional revalidation.
 
-- Media3 cannot render embed HTML; the WebView fallback keeps provider control.
-- No direct media, subtitle list or audio list is supplied by the API.
-- `downloads[].links[]` point at file hosts behind redirects, not stable direct
-  media URLs.
-- Provider pages can reject embedded playback. In a CI-server check on
-  24 Nov 2026, filedon returned HTTP 200 HTML, vidhide returned 403, and
-  desustream returned 403 with `X-Frame-Options: SAMEORIGIN`. Results can differ
-  on a phone, and the app surfaces failures instead of claiming success.
+## What this API does not provide
 
-This is a property of the data source and its providers, not a missing Media3
-feature. Actual playback was not verified on a physical device or emulator in
-this environment.
+- **No video URLs, no embed players, no DRM, no subtitles.** `streaming` entries
+  are JustWatch redirect links to providers' own pages.
+- No episode numbering, per-episode duration or per-episode scores that can be
+  trusted across titles.
+- No user accounts, watch progress or recommendations.
 
-## Fields AniStream does not invent
-
-- Trending / recently added / recently updated categories: no endpoint exists.
-  Home is composed from ongoing, completed and the weekly schedule.
-- Year, type and sort filters: the API accepts none. Explore offers the
-  supported status, genre and schedule browsing only.
-- "Popular": there is no popularity endpoint. Completed titles are shown with
-  the rating supplied by the API.
-- Server/quality listing: no endpoint exists; qualities come from
-  `episode.stream[].quality`.
+Because of that, AniStream treats Jikan as metadata only. Playback goes through
+`PlaybackProvider`; when no authorized provider is configured the player reports
+that honestly and offers the official provider links instead of a fake stream.

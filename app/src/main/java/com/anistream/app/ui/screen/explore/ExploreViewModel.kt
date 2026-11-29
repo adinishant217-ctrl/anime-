@@ -15,8 +15,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class ExploreMode {
+    POPULAR,
     ONGOING,
     COMPLETED,
+    UPCOMING,
     SCHEDULE
 }
 
@@ -150,7 +152,9 @@ class ExploreViewModel(
 
             val result = when {
                 genre != null -> animeRepository.getGenreAnime(genre.slug, page)
+                snapshot.mode == ExploreMode.POPULAR -> animeRepository.getPopular(page)
                 snapshot.mode == ExploreMode.COMPLETED -> animeRepository.getCompleted(page)
+                snapshot.mode == ExploreMode.UPCOMING -> animeRepository.getUpcoming(page)
                 else -> animeRepository.getOngoing(page)
             }
 

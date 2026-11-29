@@ -157,7 +157,7 @@ private fun HomeContent(
         item(key = "footer") {
             Spacer(Modifier.height(30.dp))
             Text(
-                text = "Catalogue data by ShivraAPI · AniStream native player",
+                text = "Catalogue and artwork by Jikan (MyAnimeList) · Playback by authorized providers only",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp)

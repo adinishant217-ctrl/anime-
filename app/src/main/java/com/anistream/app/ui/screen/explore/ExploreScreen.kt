@@ -70,7 +70,7 @@ fun ExploreScreen(
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "Browse the live catalogue by status, genre or broadcast day.",
+                text = "Browse the full catalogue by popularity, status, genre or broadcast day.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -322,7 +322,9 @@ private fun ScheduleRow(
 }
 
 private fun ExploreMode.label(): String = when (this) {
-    ExploreMode.ONGOING -> "Ongoing"
+    ExploreMode.POPULAR -> "Popular"
+    ExploreMode.ONGOING -> "Airing now"
     ExploreMode.COMPLETED -> "Completed"
+    ExploreMode.UPCOMING -> "Upcoming"
     ExploreMode.SCHEDULE -> "Schedule"
 }

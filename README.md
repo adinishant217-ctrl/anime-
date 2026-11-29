@@ -1,11 +1,9 @@
 # AniStream
 
-A native Android anime catalogue and streaming application built with Kotlin,
-Jetpack Compose, Material 3 and AndroidX Media3. It adapts the real data-source
-architecture of [`shditz/anichi-cli`](https://github.com/shditz/anichi-cli) into a
-proper Android app; it is **not** a website wrapper or terminal UI. The only
-WebView use is the provider-page fallback described below, where the provider's
-own player is shown because it does not expose a direct media URL.
+A native Android anime catalogue built with Kotlin, Jetpack Compose, Material 3
+and AndroidX Media3. Catalogue, artwork and episode metadata come from a live
+Jikan v4-compatible API; playback is resolved by a separate, authorized
+`PlaybackProvider` layer and is never derived from metadata.
 
 - **Package:** `com.anistream.app`
 - **App name:** AniStream
@@ -18,109 +16,114 @@ own player is shown because it does not expose a direct media URL.
 
 ### Catalogue (real data, no demo titles)
 
-- Home: featured banner, ongoing, completed and continue-watching rows.
-- Explore: ongoing / completed / weekly schedule, genre filters, pagination.
-- Search: live API search, 400 ms debounce, recent-search history, loading,
-  empty and error states.
-- Anime details: poster, title, Japanese title, synopsis, genres, type, status,
-  episode count, duration, studio, producers, score and release date *when the
-  API supplies them*.
-- Episodes: real episode slugs and titles, parsed episode numbers, release dates,
-  watched indicators and resume progress.
-- Weekly schedule grouped by the API's Indonesian day keys.
+Metadata comes from **Jikan**, the open MyAnimeList API. The public
+`api.jikan.moe` host was discontinued on 1 October 2026, so the app talks to a
+maintained Jikan v4-compatible deployment (`https://api.tenrai.org/v1/`) and the
+base URL is a single constant, so a self-hosted Jikan instance works unchanged.
+
+- Home: featured banner, airing now, completed and highly rated, continue
+  watching.
+- Explore: **Popular**, **Airing now**, **Completed**, **Upcoming** and the
+  **weekly schedule**, plus genre filters and paging (25 titles per page).
+- Search: live search over the whole MyAnimeList catalogue (tens of thousands of
+  titles, old and new), 400 ms debounce, recent-search history, loading, empty
+  and error states.
+- Anime details: wide header artwork, poster, English/Japanese titles, synopsis,
+  genres, type, status, episode count, duration, studio, producers, score,
+  release date, trailer link and the official streaming providers listed by
+  Jikan.
+- Episodes: real episode titles, air dates, thumbnails where Jikan publishes
+  them, numbering and resume progress. Titles with more than 500 episodes show
+  the first 500 entries and say so.
+- Weekly schedule grouped Monday → Sunday from the provider's broadcast days.
+- In-memory TTL cache per query plus an on-disk HTTP cache, so repeat navigation
+  does not re-hit the rate-limited API.
+- Requests are throttled to the provider's published limits; a `429` is retried
+  once after its `Retry-After` hint instead of failing immediately.
 
 ### Library and resume
 
-- Room database for watchlist and watch history.
+- Room database for watchlist and watch history (unchanged schema).
 - Per-episode playback position and duration, completion at 90%.
 - Continue-watching row appears only for episodes with real playback progress.
 - History and watchlist remain available offline.
 - DataStore settings: Midnight / Dark / AMOLED theme, autoplay, preferred
   quality, search history.
 
-### Player
+### Playback
 
-- Dedicated `PlaybackResolver` classifies every catalogue source as direct
-  media, a provider player page, or unavailable. It does not scrape player
-  pages or derive media URLs from their JavaScript.
-- Native Media3 ExoPlayer path for direct HLS (`.m3u8`), DASH (`.mpd`) and
-  progressive (`.mp4`, `.m4v`, `.mkv`, `.webm`, `.mov`) sources.
-- Native requests carry the episode-page `Referer` and a browser-compatible
-  `User-Agent`; redirects, connect/read timeouts and cancelled loads are handled
-  by Media3. A playback error re-resolves an expired temporary source once.
-- Play/pause, seek bar, previous/next episode, fullscreen/landscape, retry,
-  buffering and error states.
-- Audio and subtitle track selection from Media3 tracks when the source
-  provides them; in-manifest subtitles/audio are reported by Media3.
-- Quality switching across direct sources.
-- Resume from the saved position, save every 5 seconds while playing, save on
-  pause and on leaving the player, and autoplay the next native episode.
-- **Authorized provider-page fallback:** when the catalogue returns a player
-  page (all current providers do), the app loads that page top-level in a
-  WebView with provider selection, fullscreen, loading/error states, and an
-  “Open in browser” fallback. The provider keeps control of its player. No
-  DRM, authentication, anti-bot protection, geo-restriction or access control is
-  bypassed.
-- Provider pages that reject embedded playback are reported honestly; the user
-  can choose another provider or open the page in their browser. AniStream never
-  pretends a failed provider page is a playable direct video.
+Playback is deliberately independent of the metadata API and is built around an
+extension point:
+
+- `PlaybackProvider` resolves one episode into a `PlaybackResolution`, and
+  `PlaybackProviderRegistry` tries the registered providers in order.
+- `PlaybackSourceCatalog` / `CatalogPlaybackProvider` let an authorized provider
+  supply sources while reusing the shared classification, header and
+  quality-ordering logic in `PlaybackResolver`.
+- Media3 plays direct HLS (`.m3u8`), DASH (`.mpd`) and progressive (`.mp4`,
+  `.m4v`, `.mkv`, `.webm`, `.mov`) sources, with quality switching, audio and
+  subtitle tracks, play/pause, seek, previous/next, fullscreen, resume, progress
+  saving and autoplay.
+- An expired temporary source is re-resolved once before the error UI is shown.
+
+**No authorized playback provider is bundled.** Jikan publishes metadata only,
+and no free anime streaming service documents a third-party playback API, so the
+registry returns an explicit `UNAVAILABLE` result. The player then explains that
+nothing can be played, lists the title's official providers, and opens them
+outside the app. AniStream never scrapes a page, extracts an `m3u8`, or bypasses
+DRM, authentication, anti-bot protection or geo-restrictions, and it never shows
+a fake player.
+
+Adding a provider later is one class plus one line in `AppContainer`; no screen,
+ViewModel or metadata code changes.
 
 ### UI
 
 Dark anime-themed Material 3 design with three palettes (Midnight, Dark, AMOLED),
-poster cards, a large featured banner, responsive grids, skeleton loading,
-empty/error states, Coil image caching and gradient fallbacks.
+poster cards, a wide featured header, responsive grids, skeleton loading,
+empty/error states and Coil image caching.
 
 Screens: Home, Explore, Search, Anime Details, Episode List, Player, Library
 (Watchlist + History), Profile, Settings.
 
-## Verified API and hard limitations
+## Verified API and limits
 
-Full details, payload samples and observed quirks are in
-[`docs/API.md`](docs/API.md). The important limits:
+Details, sample payloads and observed quirks are in [`docs/API.md`](docs/API.md).
 
-- The API is **ShivraAPI** (`https://shivraapi.my.id/otd`), upstream Otakudesu.
-- `GET /otd` returns **404**; Home is composed from `/ongoing`, `/completed` and
-  `/schedule`.
-- There is **no** year, type, sort, trending, recently-added or "all anime"
-  endpoint, and search has no pagination.
-- There is **no** server/quality endpoint, audio list, language metadata or
-  subtitle list.
-- Episode `stream` entries are **third-party player pages** (filedon, vidhide,
-  mega, desustream, Blogger). No direct media URL, DRM metadata, subtitle list
-  or authorized stream is returned.
-- The original CLI's relevant path is the browser fallback: `index.ts` opens any
-  URL containing `/embed/` or `player` in the desktop browser and only attempts
-  MPV/yt-dlp for non-embed URLs. Android's equivalent is the provider WebView
-  fallback, not desktop yt-dlp extraction.
-- AniStream **does not extract or bypass player pages**. Direct URLs are played
-  natively; recognized player pages are loaded in the provider's own WebView
-  player; anything else is unavailable. There are no hardcoded episode URLs and
-  no fake media URLs.
-- Provider availability is not guaranteed. In a CI-server check on 24 Nov 2026,
-  filedon responded with its HTML player (HTTP 200), while vidhide returned 403
-  and desustream returned 403 with `X-Frame-Options: SAMEORIGIN`. A phone on a
-  normal network may get different results. WebView failures are surfaced and
-  the browser fallback is offered instead of claiming playback succeeded.
-- Poster `cover` is the only artwork; there is no banner. No field is invented
-  when the API omits it.
-
-The player layer is independent of the catalogue: if a direct authorized source
-appears, the same Media3 player uses it without catalogue-specific changes.
+- **Public Jikan is gone.** `api.jikan.moe` no longer answers (connection
+  timeout during verification on 29 Nov 2026). The shutdown was announced for
+  1 October 2026 and tracked in `jikan-me/jikan-rest#613`.
+- **Selected endpoint:** `https://api.tenrai.org/v1/`, a free, no-auth
+  Jikan-v4-schema deployment. Live-verified on 29 Nov 2026: search, detail,
+  full detail, episodes, streaming links, top, seasons, schedule, genres, paging.
+  Real posters from `cdn.myanimelist.net` return `200 image/jpeg`/`image/webp`.
+- It is a beta community deployment, not an official service: no uptime SLA and
+  a public limit of 4 requests/second and 120 requests/minute per IP. The client
+  stays below both. It also offers higher limits through an `X-Server-Key`, which
+  must never ship inside a mobile app.
+- Jikan publishes **no episode number field**; the deployment sets `mal_id` to
+  the episode number, with list position as a fallback. Episode identity is
+  `{malId}-ep-{number}` inside the app.
+- Jikan publishes **no video**. Streaming entries are JustWatch redirect links
+  to providers' own pages, used only as navigation targets.
+- Jikan has no banner field; the wide header uses the trailer's maximum image,
+  falling back to the poster.
 
 ## Project structure
 
 ```
 app/src/main/java/com/anistream/app/
   AniStreamApplication.kt, MainActivity.kt
-  core/common/                 error mapping, episode-number parsing
-  data/remote/                 Retrofit API, DTOs, tolerant JSON parsing, mappers
+  core/common/                 error mapping, episode slug + number parsing
+  data/remote/                 data-source contract
+  data/remote/jikan/           Jikan DTOs, API, mappers, cached data source
   data/local/                  Room database, entities, DAOs
   data/repository/             catalogue, library, settings implementations
   domain/model/                domain models
   domain/repository/           repository contracts
   player/engine/               Media3 ExoPlayer engine + request headers
-  player/source/               native/provider-page resolver and quality order
+  player/provider/             PlaybackProvider, catalog and registry
+  player/source/               source classification and quality ordering
   player/state/                playback and track state
   ui/navigation/               Compose Navigation + bottom bar
   ui/screen/                   home, explore, search, details, episodes,
@@ -128,13 +131,12 @@ app/src/main/java/com/anistream/app/
   ui/component/                poster cards, rows, states, skeletons
   ui/theme/                    Material 3 palettes and typography
   di/AppContainer.kt           manual dependency injection
-app/src/test/                  JVM unit tests + Robolectric Room tests
-docs/API.md                    verified endpoint reference and limitations
+app/src/test/                  JVM unit tests, real API fixtures, Robolectric
+docs/API.md                    verified metadata reference and limitations
 ```
 
 Architecture is clean MVVM: UI → ViewModels → domain repositories → remote and
-Room data sources, with the playback engine and source discovery isolated from
-the catalogue.
+Room data sources, with playback isolated behind `PlaybackProvider`.
 
 ## Build only through GitHub Actions
 
@@ -145,34 +147,34 @@ packages it on an Ubuntu runner.
    Run workflow** manually.
 2. The workflow uses the runner's preinstalled Android SDK, installs platform
    34 if needed, runs `./gradlew testDebugUnitTest`, then
-   `./gradlew assembleDebug`. The previous `android-actions/setup-android` step
-   was removed because it failed while looking for a package named `tools`.
+   `./gradlew assembleDebug`.
 3. Download **AniStream-debug-apk** from the run's *Artifacts* section.
 
-The workflow also uploads test reports when a step fails and writes a summary
-with the commit and artifact name.
+The workflow uploads test reports when a step fails and writes a summary with the
+commit and artifact name.
 
-> Release signing is not configured. The workflow produces a debug APK, as
-> required. Add signing secrets and a release step only when credentials exist;
-> never commit keystores or passwords.
+> Release signing is not configured. The workflow produces a debug APK. Add
+> signing secrets and a release step only when credentials exist; never commit
+> keystores or passwords.
 
 ## Tests
 
 Run remotely by the workflow:
 
-- API envelope parsing and DTO → domain mapping (ongoing, detail, episode,
-  search, schedule, genres, error envelope).
-- Episode-number extraction.
-- Playback source resolution: direct media detection, HLS/DASH MIME types,
-  provider-page classification, required headers, quality ordering and
-  unavailable sources.
-- Player states: native preparation, provider-page fallback, provider errors and
-  one automatic re-resolve after a native playback error.
-- Catalogue repository delegation.
+- Jikan DTO → domain mapping and episode slug encoding against **real captured
+  responses** in `app/src/test/resources/fixtures/`.
+- Jikan data source: catalogue paging, genre browse, search total, detail with
+  every episode page, episode lookup, TTL cache expiry, 429 retry, repeated 429
+  failure and invalid slugs.
+- Playback source resolution: direct media detection, MIME types, provider-page
+  classification, headers, quality ordering and unavailable sources.
+- Playback provider registry: authorized provider wins, embed fallback, and an
+  explicit unavailable result with official links when no provider is configured.
+- Player states: native preparation, provider fallback, one automatic re-resolve
+  after a native playback error, and metadata-only episodes.
 - Library repository (progress, completion, resume preservation, watchlist).
 - Room DAOs under Robolectric (history, resume, completion, watchlist).
-- ViewModel state for Home, Search, Details and Player (available/unavailable
-  source paths).
+- ViewModel state for Home, Search, Details and Player.
 
 ```bash
 ./gradlew testDebugUnitTest        # run by CI, not required locally
@@ -181,18 +183,17 @@ Run remotely by the workflow:
 
 ## Data source and authorization
 
-AniStream does not host, re-encode or proxy video. It reads public catalogue
-metadata from the same API as the reference CLI. Direct media is played by
-Media3; a provider's own player page may be loaded in a WebView. It does not
-scrape, extract or bypass DRM, authentication, anti-bot protections, geo
-restrictions or provider access controls. The API's upstream source and its
-terms are outside this repository; validate that you are authorized to use the
-catalogue and any playback source in your region before distributing the app.
+AniStream does not host, re-encode or proxy video. It reads public metadata from
+Jikan (data © MyAnimeList contributors) and plays video only from sources that an
+authorized playback provider publishes. Official provider links open in the
+user's browser or the provider's app under that provider's own terms.
 
-Embedded playback was implemented and compiled through CI, but it has not been
-verified on a physical Android device or emulator in this environment. Provider
-availability, WebView compatibility and region-specific access must be checked
-on the target device.
+Playback has not been verified on a physical Android device or emulator in this
+environment, because no authorized playback provider exists to test against.
+The metadata paths and the player's unavailable state are the verified surfaces.
 
-The reference project is MIT licensed and is credited as the source of the API
-and data-model analysis.
+## Credits
+
+Jikan is an open-source, unofficial MyAnimeList API
+([`jikan-me/jikan-rest`](https://github.com/jikan-me/jikan-rest), MIT). Metadata
+and artwork belong to MyAnimeList and their respective rights holders.

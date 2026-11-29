@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.Flow
 interface AnimeRepository {
     suspend fun getOngoing(page: Int): Result<PagedAnime>
     suspend fun getCompleted(page: Int): Result<PagedAnime>
+    suspend fun getPopular(page: Int): Result<PagedAnime>
+    suspend fun getUpcoming(page: Int): Result<PagedAnime>
     suspend fun getGenres(): Result<List<Genre>>
     suspend fun getGenreAnime(slug: String, page: Int): Result<PagedAnime>
     suspend fun search(query: String): Result<SearchResult>

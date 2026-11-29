@@ -3,9 +3,11 @@ package com.anistream.app.ui.screen.player
 import com.anistream.app.FakeAnimeRepository
 import com.anistream.app.FakeLibraryRepository
 import com.anistream.app.FakePlaybackEngine
+import com.anistream.app.FakePlaybackProvider
 import com.anistream.app.FakeSettingsRepository
 import com.anistream.app.MainDispatcherRule
 import com.anistream.app.TestData
+import com.anistream.app.player.provider.PlaybackProviderRegistry
 import com.anistream.app.player.source.PlaybackKind
 import com.anistream.app.player.source.PlaybackResolver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,25 +27,42 @@ class PlayerViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private fun registryFor(episode: com.anistream.app.domain.model.EpisodeDetail): Pair<
+        PlaybackProviderRegistry,
+        FakePlaybackProvider
+        > {
+        val resolver = PlaybackResolver()
+        val resolution = resolver.resolve(episode, preferredQuality = null, preferHighestQuality = true)
+        val provider = FakePlaybackProvider(resolution = resolution)
+        return PlaybackProviderRegistry(listOf(provider)) to provider
+    }
+
+    private fun viewModel(
+        animeRepository: FakeAnimeRepository,
+        library: FakeLibraryRepository,
+        providers: PlaybackProviderRegistry,
+        engine: FakePlaybackEngine,
+        scope: kotlinx.coroutines.CoroutineScope
+    ) = PlayerViewModel(
+        animeSlug = "anime-a",
+        initialEpisodeSlug = "anime-a-episode-1",
+        animeRepository = animeRepository,
+        libraryRepository = library,
+        settingsRepository = FakeSettingsRepository(),
+        playbackProviders = providers,
+        engine = engine,
+        applicationScope = scope
+    )
+
     @Test
     fun `embed-only episode opens the provider fallback and is still recorded`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            val animeRepository = FakeAnimeRepository().apply {
-                episodeDetail = TestData.embedEpisode()
-            }
+            val animeRepository = FakeAnimeRepository()
             val library = FakeLibraryRepository()
             val engine = FakePlaybackEngine()
+            val (providers, _) = registryFor(TestData.embedEpisode())
 
-            val viewModel = PlayerViewModel(
-                animeSlug = "anime-a",
-                initialEpisodeSlug = "anime-a-episode-1",
-                animeRepository = animeRepository,
-                libraryRepository = library,
-                settingsRepository = FakeSettingsRepository(),
-                sourceResolver = PlaybackResolver(),
-                engine = engine,
-                applicationScope = this
-            )
+            val viewModel = viewModel(animeRepository, library, providers, engine, this)
             advanceUntilIdle()
 
             val state = viewModel.state.value
@@ -61,21 +80,15 @@ class PlayerViewModelTest {
     @Test
     fun `direct source is prepared at the preferred quality`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            val animeRepository = FakeAnimeRepository().apply {
-                episodeDetail = TestData.directEpisode()
-            }
-            val library = FakeLibraryRepository()
             val engine = FakePlaybackEngine()
+            val (providers, _) = registryFor(TestData.directEpisode())
 
-            val viewModel = PlayerViewModel(
-                animeSlug = "anime-a",
-                initialEpisodeSlug = "anime-a-episode-1",
-                animeRepository = animeRepository,
-                libraryRepository = library,
-                settingsRepository = FakeSettingsRepository(),
-                sourceResolver = PlaybackResolver(),
-                engine = engine,
-                applicationScope = this
+            val viewModel = viewModel(
+                FakeAnimeRepository(),
+                FakeLibraryRepository(),
+                providers,
+                engine,
+                this
             )
             advanceUntilIdle()
 
@@ -89,50 +102,67 @@ class PlayerViewModelTest {
         }
 
     @Test
-    fun `native playback error resolves the source once more`() =
+    fun `native playback error asks the provider once more`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            val animeRepository = FakeAnimeRepository().apply {
-                episodeDetail = TestData.directEpisode()
-            }
             val engine = FakePlaybackEngine()
-            val viewModel = PlayerViewModel(
-                animeSlug = "anime-a",
-                initialEpisodeSlug = "anime-a-episode-1",
-                animeRepository = animeRepository,
-                libraryRepository = FakeLibraryRepository(),
-                settingsRepository = FakeSettingsRepository(),
-                sourceResolver = PlaybackResolver(),
-                engine = engine,
-                applicationScope = this
+            val (providers, provider) = registryFor(TestData.directEpisode())
+            val viewModel = viewModel(
+                FakeAnimeRepository(),
+                FakeLibraryRepository(),
+                providers,
+                engine,
+                this
             )
             advanceUntilIdle()
-            assertEquals(1, animeRepository.episodeCalls)
+            assertEquals(1, provider.resolveCount)
 
             engine.fail("The video source is offline or rejected the request.")
             advanceUntilIdle()
 
-            assertEquals(2, animeRepository.episodeCalls)
+            assertEquals(2, provider.resolveCount)
             assertEquals(2, engine.prepareCount)
             assertEquals("https://cdn.example.com/720.m3u8", engine.preparedUrl)
 
             engine.fail("The video source is offline or rejected the request.")
             advanceUntilIdle()
-            assertEquals(2, animeRepository.episodeCalls)
-            assertEquals("The video source is offline or rejected the request.", viewModel.state.value.playbackError)
+            assertEquals(2, provider.resolveCount)
+            assertEquals(
+                "The video source is offline or rejected the request.",
+                viewModel.state.value.playbackError
+            )
+        }
+
+    @Test
+    fun `metadata-only episode is reported as unavailable with official links`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val animeRepository = FakeAnimeRepository()
+            val viewModel = viewModel(
+                animeRepository,
+                FakeLibraryRepository(),
+                PlaybackProviderRegistry(emptyList()),
+                FakePlaybackEngine(),
+                this
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertFalse(state.sourceAvailable)
+            assertEquals(PlaybackKind.UNAVAILABLE, state.playbackKind)
+            assertNotNull(state.unavailableReason)
+            assertEquals(TestData.detail().officialLinks, state.officialLinks)
+            assertEquals("Anime A", state.animeTitle)
+            assertNotNull(state.episode)
         }
 
     @Test
     fun `embedded provider errors are exposed for the fallback UI`() =
         runTest(mainDispatcherRule.testDispatcher) {
-            val viewModel = PlayerViewModel(
-                animeSlug = "anime-a",
-                initialEpisodeSlug = "anime-a-episode-1",
-                animeRepository = FakeAnimeRepository(),
-                libraryRepository = FakeLibraryRepository(),
-                settingsRepository = FakeSettingsRepository(),
-                sourceResolver = PlaybackResolver(),
-                engine = FakePlaybackEngine(),
-                applicationScope = this
+            val viewModel = viewModel(
+                FakeAnimeRepository(),
+                FakeLibraryRepository(),
+                PlaybackProviderRegistry(emptyList()),
+                FakePlaybackEngine(),
+                this
             )
             advanceUntilIdle()
 

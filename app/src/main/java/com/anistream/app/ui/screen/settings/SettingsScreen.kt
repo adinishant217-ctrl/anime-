@@ -115,10 +115,11 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Catalogue data comes from ShivraAPI (Otakudesu source), verified " +
-                        "against the anichi-cli implementation. AniStream does not host or " +
-                        "re-encode video. Only direct, compatible sources are offered to the " +
-                        "native player; third-party embed players are never bypassed.",
+                    text = "Catalogue metadata and artwork come from Jikan, the open " +
+                        "MyAnimeList API, served by a Jikan v4-compatible deployment. " +
+                        "AniStream does not host or re-encode video. Only sources that an " +
+                        "authorized playback provider publishes are played, and third-party " +
+                        "players are never scraped or bypassed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -28,6 +28,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import com.anistream.app.ui.component.LoadingState
 import com.anistream.app.ui.component.MetaPill
 import com.anistream.app.ui.component.PosterImage
 import com.anistream.app.ui.component.ScreenHeader
+import com.anistream.app.ui.common.openExternalUrl
 import com.anistream.app.ui.theme.WarningAmber
 
 @Composable
@@ -99,6 +102,7 @@ private fun DetailsContent(
     onViewAllEpisodes: () -> Unit
 ) {
     var synopsisExpanded by rememberSaveable(detail.slug) { mutableStateOf(false) }
+    val context = LocalContext.current
     val resumeEntry = state.resumeEntry
     val resumeEpisode = resumeEntry?.let { entry ->
         detail.episodes.firstOrNull { it.number == entry.episodeNumber }
@@ -116,7 +120,7 @@ private fun DetailsContent(
                     .height(392.dp)
             ) {
                 PosterImage(
-                    url = detail.coverUrl,
+                    url = detail.bannerUrl ?: detail.coverUrl,
                     contentDescription = detail.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -261,7 +265,12 @@ private fun DetailsContent(
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "${detail.episodes.size} episode${if (detail.episodes.size == 1) "" else "s"} available",
+                    text = buildString {
+                        append(detail.episodes.size)
+                        append(if (detail.episodes.size == 1) " episode" else " episodes")
+                        append(" available")
+                        if (!detail.episodesComplete) append(" (first ${detail.episodes.size})")
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -313,6 +322,19 @@ private fun DetailsContent(
                     }
                 }
 
+                if (detail.officialLinks.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(text = "Where to watch", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(detail.officialLinks.take(8), key = { it.name }) { link ->
+                            OutlinedButton(onClick = { context.openExternalUrl(link.url) }) {
+                                Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+
                 if (detail.genres.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
                     Text(text = "Genres", style = MaterialTheme.typography.titleMedium)
@@ -359,8 +381,9 @@ private fun DetailsContent(
 
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = "Metadata and episode identifiers come from the catalogue API. " +
-                        "AniStream only plays direct, compatible sources and never bypasses embed providers.",
+                    text = "Metadata and artwork come from Jikan (MyAnimeList). Official " +
+                        "provider links open outside AniStream. Playback is resolved separately by " +
+                        "an authorized playback provider; AniStream never scrapes or bypasses one.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

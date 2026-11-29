@@ -165,11 +165,12 @@ fun ProfileScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "AniStream uses the verified ShivraAPI catalogue from the anichi-cli " +
-                        "reference. Titles, posters and episode identifiers are real API data. " +
-                        "The API exposes third-party embed players instead of direct media files, " +
-                        "so the native Media3 player only accepts direct HLS, DASH or progressive " +
-                        "sources. AniStream never bypasses embeds, DRM or provider protections.",
+                    text = "Catalogue data and artwork come from Jikan, the open " +
+                        "MyAnimeList API, through a Jikan v4-compatible deployment. Titles, " +
+                        "posters and episode metadata are real API data. Jikan does not publish " +
+                        "video streams, so playback is resolved by a separate authorized " +
+                        "playback provider. AniStream never bypasses embeds, DRM or provider " +
+                        "protections.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
