@@ -108,7 +108,7 @@ class AnivexaAnimeRemoteDataSourceTest {
             MockResponse().setResponseCode(200).setBody(fixture("anivexa_episodes.json"))
         }
 
-        val detail = dataSource.getAnimeDetail("16498").getOrThrow()
+        val detail = dataSource.fetchAnimeDetail("16498").getOrThrow()
 
         assertEquals("Attack on Titan", detail.title)
         assertEquals("pahenime", detail.episodeSource)
@@ -124,7 +124,7 @@ class AnivexaAnimeRemoteDataSourceTest {
     fun `a failing Anivexa server still returns the title without invented episodes`() = runTest {
         anivexaResponse = { MockResponse().setResponseCode(503).setBody("upstream down") }
 
-        val detail = dataSource.getAnimeDetail("16498").getOrThrow()
+        val detail = dataSource.fetchAnimeDetail("16498").getOrThrow()
 
         assertEquals("Attack on Titan", detail.title)
         assertTrue(detail.episodes.isEmpty())
@@ -149,7 +149,7 @@ class AnivexaAnimeRemoteDataSourceTest {
             baseUrlProvider = { "" }
         )
 
-        val detail = offline.getAnimeDetail("16498").getOrThrow()
+        val detail = offline.fetchAnimeDetail("16498").getOrThrow()
 
         assertEquals("Attack on Titan", detail.title)
         assertTrue(detail.episodes.isEmpty())
@@ -168,7 +168,7 @@ class AnivexaAnimeRemoteDataSourceTest {
 
     @Test
     fun `a non numeric slug is rejected before any request`() = runTest {
-        val result = dataSource.getAnimeDetail("one-piece-sub-indo")
+        val result = dataSource.fetchAnimeDetail("one-piece-sub-indo")
 
         assertTrue(result.isFailure)
         assertTrue(anilistBodies.isEmpty())
@@ -176,7 +176,7 @@ class AnivexaAnimeRemoteDataSourceTest {
 
     @Test
     fun `browse requests carry status and sort variables`() = runTest {
-        val page = dataSource.getOngoing(1).getOrThrow()
+        val page = dataSource.fetchOngoing(1).getOrThrow()
 
         assertEquals(listOf("16498", "209939"), page.items.map { it.slug })
         assertTrue(page.hasNext)
