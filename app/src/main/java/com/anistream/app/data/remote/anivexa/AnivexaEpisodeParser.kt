@@ -80,12 +80,12 @@ object AnivexaEpisodeParser {
         payload: JsonObject,
         anilistId: Int
     ): AnivexaProviderEpisodes {
-        val error = payload["error"]?.stringOrNull()
+        val error = payload["error"].valueOrNull()
         val episodesObject = payload["episodes"] as? JsonObject
             ?: return AnivexaProviderEpisodes(name, null, emptyList(), error)
 
         val meta = payload["meta"] as? JsonObject
-        val seriesTitle = meta?.get("title")?.stringOrNull()
+        val seriesTitle = meta?.get("title").valueOrNull()
 
         val sub = episodesObject["sub"].episodeArray()
         val dub = episodesObject["dub"].episodeArray()
@@ -180,8 +180,11 @@ fun AnivexaProviderEpisodes.toDomainEpisodes(anilistId: Int): List<Episode> {
 private fun JsonElement?.episodeArray(): List<JsonObject> =
     (this as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
 
-private fun JsonObject.stringOrNull(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+private fun JsonObject.stringOrNull(key: String): String? = this[key].valueOrNull()
+
+/** A JSON string value, trimmed, ignoring numbers and booleans. */
+private fun JsonElement?.valueOrNull(): String? =
+    (this as? JsonPrimitive)?.takeIf { it.isString }?.content
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
 
