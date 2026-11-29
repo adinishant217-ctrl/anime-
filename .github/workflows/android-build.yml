@@ -60,6 +60,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
+      # Robolectric downloads its android-all jar at test runtime. Without this
+      # cache a Maven Central hiccup fails RoomLibraryTest with an IOException
+      # before any assertion runs.
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.cache/robolectric
+          key: robolectric-4.12.2-android-all
+
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
