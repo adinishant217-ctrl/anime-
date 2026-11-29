@@ -45,17 +45,26 @@ private val AnilistMedia.streamingLinks: List<OfficialLink>
         .distinctBy { it.name to it.url }
 
 /**
- * AniList reports enums in upper snake case. The UI shows prose, and an unknown
- * enum is passed through rather than replaced with a guess.
+ * AniList reports enums in upper snake case. The UI shows sentence case
+ * ("Not yet released"), keeps format acronyms ("TV", "OVA"), and passes an
+ * unknown enum through as words rather than replacing it with a guess.
  */
 internal fun humanizeEnum(value: String?): String? {
     val raw = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
     return raw.split('_')
         .filter { it.isNotEmpty() }
-        .joinToString(" ") { word ->
-            word.lowercase(Locale.US).replaceFirstChar { it.uppercase(Locale.US) }
+        .mapIndexed { index, word ->
+            val lowered = word.lowercase(Locale.US)
+            when {
+                word in FORMAT_ACRONYMS -> word
+                index == 0 -> lowered.replaceFirstChar { it.uppercase(Locale.US) }
+                else -> lowered
+            }
         }
+        .joinToString(" ")
 }
+
+private val FORMAT_ACRONYMS = setOf("TV", "OVA", "ONA", "PV", "CM")
 
 /** AniList descriptions carry a trailing source credit and HTML line breaks. */
 internal fun cleanDescription(value: String?): String? {

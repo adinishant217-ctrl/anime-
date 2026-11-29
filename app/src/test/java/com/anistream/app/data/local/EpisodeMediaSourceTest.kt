@@ -54,7 +54,10 @@ class EpisodeMediaSourceTest {
         val stored = dao.find("16498", 1)!!
         assertEquals("https://media.example.test/1.m3u8", stored.url)
         assertNull(dao.find("16498", 2))
-        assertEquals(setOf(1), dao.observeForAnime("16498").first())
+        assertEquals(
+            setOf(1),
+            dao.observeForAnime("16498").first().map { it.episodeNumber }.toSet()
+        )
 
         dao.upsert(
             EpisodeMediaSourceEntity(

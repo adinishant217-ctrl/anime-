@@ -29,7 +29,10 @@ class AuthorizedMediaSourceProvider(
         val source = sources.find(request.animeId, request.episodeNumber)
             ?: return unavailable(NO_SOURCE_SAVED)
 
-        if (resolver.classify(source.url) != SourceKind.DIRECT_MEDIA) {
+        val mimeType = (source.mimeType ?: PlaybackResolver.mimeTypeFor(source.url))
+            ?.takeIf { it in MEDIA_MIME_TYPES }
+        val directByExtension = resolver.classify(source.url) == SourceKind.DIRECT_MEDIA
+        if (!directByExtension && mimeType == null) {
             return unavailable(UNSUPPORTED_SOURCE)
         }
 
@@ -40,7 +43,7 @@ class AuthorizedMediaSourceProvider(
                     url = source.url,
                     qualityLabel = source.label,
                     providerName = displayName,
-                    mimeType = source.mimeType ?: PlaybackResolver.mimeTypeFor(source.url)
+                    mimeType = mimeType
                 )
             ),
             embeddedSources = emptyList(),
@@ -59,6 +62,21 @@ class AuthorizedMediaSourceProvider(
     )
 
     private companion object {
+        /**
+         * A URL without a media extension can still be played when the saved
+         * record names a media type — signed CDN links often have no suffix.
+         * Anything else (HTML, JSON, an embed page) is refused.
+         */
+        val MEDIA_MIME_TYPES = setOf(
+            "application/x-mpegURL",
+            "application/vnd.apple.mpegurl",
+            "application/dash+xml",
+            "video/mp4",
+            "video/x-matroska",
+            "video/webm",
+            "video/quicktime"
+        )
+
         const val NO_SOURCE_SAVED =
             "No authorized media source is saved for this episode. Add an HLS or MP4 address " +
                 "you are allowed to play, and AniStream will hand it to the native player."
