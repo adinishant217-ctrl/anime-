@@ -1,7 +1,8 @@
 package com.anistream.app.player.provider.jellyfin
 
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,90 +10,88 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import java.net.InetSocketAddress
 
 /**
  * Exercises the documented Jellyfin REST calls over real HTTP against a local
  * stub server: URL shape, authorization header and response parsing. This is a
- * contract test, not evidence that a real Jellyfin server with licensed content
- * was played.
+ * contract test; it is not evidence that a real Jellyfin server with licensed
+ * content was played.
  */
 class HttpJellyfinApiTest {
 
-    private lateinit var server: HttpServer
+    private lateinit var server: MockWebServer
     private lateinit var api: HttpJellyfinApi
     private lateinit var config: JellyfinConfig
 
-    private var lastPath: String = ""
-    private var lastQuery: String? = null
-    private var lastAuthorization: String? = null
-    private var respondWith: (String) -> Pair<Int, String> = { 200 to "{}" }
-
     @Before
     fun setUp() {
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { exchange ->
-            lastPath = exchange.requestURI.path
-            lastQuery = exchange.requestURI.query
-            lastAuthorization = exchange.requestHeaders.getFirst("Authorization")
-            val (status, body) = respondWith(lastPath)
-            val bytes = body.toByteArray()
-            exchange.responseHeaders.add("Content-Type", "application/json")
-            exchange.sendResponseHeaders(status, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
-        }
+        server = MockWebServer()
         server.start()
         api = HttpJellyfinApi()
         config = JellyfinConfig(
-            serverUrl = "http://127.0.0.1:${server.address.port}",
+            serverUrl = server.url("/").toString().trimEnd('/'),
             apiKey = "test-key"
         )
     }
 
     @After
     fun tearDown() {
-        server.stop(0)
+        server.shutdown()
+    }
+
+    private fun respond(code: Int, body: String) {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(code)
+                .addHeader("Content-Type", "application/json")
+                .setBody(body)
+        )
     }
 
     @Test
     fun `searchLibrary calls the documented Items endpoint with auth`() = runBlocking {
-        respondWith = {
-            200 to """
-                {"Items":[
-                  {"Id":"series-1","Name":"Cowboy Bebop","Type":"Series"},
-                  {"Id":"movie-1","Name":"Cowboy Bebop: The Movie","Type":"Movie"}
-                ],"TotalRecordCount":2}
+        respond(
+            200,
+            """
+            {"Items":[
+              {"Id":"series-1","Name":"Cowboy Bebop","Type":"Series"},
+              {"Id":"movie-1","Name":"Cowboy Bebop: The Movie","Type":"Movie"}
+            ],"TotalRecordCount":2}
             """.trimIndent()
-        }
+        )
 
         val items = api.searchLibrary(config, "Cowboy Bebop")
+        val request = server.takeRequest()
 
-        assertEquals("/Items", lastPath)
-        assertTrue(lastQuery.orEmpty().contains("searchTerm=Cowboy"))
-        assertTrue(lastQuery.orEmpty().contains("includeItemTypes=Series"))
-        assertTrue(lastQuery.orEmpty().contains("recursive=true"))
-        assertEquals("MediaBrowser Token=\"test-key\"", lastAuthorization)
+        assertEquals("/Items", request.path?.substringBefore('?'))
+        val query = request.requestUrl?.queryParameter("searchTerm")
+        assertEquals("Cowboy Bebop", query)
+        assertEquals("Series,Movie", request.requestUrl?.queryParameter("includeItemTypes"))
+        assertEquals("true", request.requestUrl?.queryParameter("recursive"))
+        assertEquals("MediaBrowser Token=\"test-key\"", request.getHeader("Authorization"))
         assertEquals(listOf("series-1", "movie-1"), items.map { it.id })
         assertEquals(listOf(false, true), items.map { it.isMovie })
     }
 
     @Test
     fun `listEpisodes reads index numbers and media sources`() = runBlocking {
-        respondWith = {
-            200 to """
-                {"Items":[
-                  {"Id":"ep-1","Name":"Asteroid Blues","IndexNumber":1,"ParentIndexNumber":1,
-                   "MediaSources":[{"Id":"ms-1","Container":"mkv","SupportsDirectPlay":true,
-                     "MediaStreams":[{"Type":"Video","Height":1080}]}]},
-                  {"Id":"ep-2","Name":"Stray Dog Strut","IndexNumber":2,"ParentIndexNumber":1,
-                   "MediaSources":[{"Id":"ms-2","Container":"avi","SupportsDirectPlay":false}]}
-                ]}
+        respond(
+            200,
+            """
+            {"Items":[
+              {"Id":"ep-1","Name":"Asteroid Blues","IndexNumber":1,"ParentIndexNumber":1,
+               "MediaSources":[{"Id":"ms-1","Container":"mkv","SupportsDirectPlay":true,
+                 "MediaStreams":[{"Type":"Video","Height":1080}]}]},
+              {"Id":"ep-2","Name":"Stray Dog Strut","IndexNumber":2,"ParentIndexNumber":1,
+               "MediaSources":[{"Id":"ms-2","Container":"avi","SupportsDirectPlay":false}]}
+            ]}
             """.trimIndent()
-        }
+        )
 
         val episodes = api.listEpisodes(config, "series-1")
+        val request = server.takeRequest()
 
-        assertEquals("/Shows/series-1/Episodes", lastPath)
+        assertEquals("/Shows/series-1/Episodes", request.path?.substringBefore('?'))
         assertEquals(2, episodes.size)
         assertEquals(1, episodes[0].indexNumber)
         assertEquals("ms-1", episodes[0].mediaSourceId)
@@ -104,16 +103,18 @@ class HttpJellyfinApiTest {
 
     @Test
     fun `getMovie reads a single item`() = runBlocking {
-        respondWith = {
-            200 to """
-                {"Id":"movie-1","Name":"Cowboy Bebop: The Movie","Type":"Movie",
-                 "MediaSources":[{"Id":"ms-m","Container":"mp4","SupportsDirectPlay":true}]}
+        respond(
+            200,
+            """
+            {"Id":"movie-1","Name":"Cowboy Bebop: The Movie","Type":"Movie",
+             "MediaSources":[{"Id":"ms-m","Container":"mp4","SupportsDirectPlay":true}]}
             """.trimIndent()
-        }
+        )
 
         val movie = api.getMovie(config, "movie-1")
+        val request = server.takeRequest()
 
-        assertEquals("/Items/movie-1", lastPath)
+        assertEquals("/Items/movie-1", request.path?.substringBefore('?'))
         assertEquals("movie-1", movie?.id)
         assertEquals(1, movie?.indexNumber)
         assertEquals("mp4", movie?.container)
@@ -121,7 +122,7 @@ class HttpJellyfinApiTest {
 
     @Test
     fun `a rejected key raises an auth failure`() = runBlocking {
-        respondWith = { 401 to "{}" }
+        respond(401, "{}")
 
         try {
             api.searchLibrary(config, "Cowboy Bebop")
@@ -133,7 +134,7 @@ class HttpJellyfinApiTest {
 
     @Test
     fun `server errors surface as http failures`() = runBlocking {
-        respondWith = { 503 to "{}" }
+        respond(503, "{}")
 
         try {
             api.listEpisodes(config, "series-1")
