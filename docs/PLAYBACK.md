@@ -23,10 +23,17 @@ Nothing was broken in Media3 — there was simply no authorized source to hand i
 | YouTube (official anime channels) | Yes — Data API + IFrame Player API | Embedding is allowed per video; downloading is not | API key | IFrame embed only | Yes, on the web | Not implemented: no reliable metadata link from a MAL id to a licensed full episode, and trailers are not episodes |
 | MyAnimeList / AniList / Jikan / Kitsu | Yes | n/a | None | No video fields | n/a | Metadata only |
 | Internet Archive | Yes | Item-dependent | None | Progressive files | Yes | Not implemented: per-item rights vary, so it cannot be presented as an authorized anime catalogue |
+| Tatakai / TatakaiServer | Yes — documented `/api/server/v1` extension API and media proxy | No — its extensions scrape unlicensed hosts; its only clean catalogue (Aniyomi: Jellyfin, Google Drive) hosts user-owned media | Viewer token or public server | Via the extension's host, through the server proxy | n/a | Rejected for *One Piece*; see [TATAAKI.md](TATAAKI.md) |
 
 The rule applied throughout: a public website is not permission to use its video
 streams. Only Jellyfin satisfies both "documented API" and "playback explicitly
 permitted".
+
+Tatakai's playback plumbing (extension runtime, `/resolve`, header-replaying
+media proxy with HLS rewriting) was reviewed in detail; it is well built, but it
+has no source that may legally serve a licensed anime episode. The investigation,
+the HTTP contract and the exact missing requirement are in
+[TATAAKI.md](TATAAKI.md).
 
 ## Jellyfin provider
 
