@@ -232,6 +232,18 @@ Instrumented (`./gradlew connectedDebugAndroidTest`):
   duration, advancing position and pause. Attribution in
   `app/src/androidTest/assets/ATTRIBUTION.md`.
 
+Run it with `.github/workflows/android-playback-test.yml` (manual dispatch; API 30
+x86_64 emulator). Two real defects were found and fixed by running it rather than
+assuming:
+
+1. The test originally released the player off the main looper — ExoPlayer is
+   single-threaded, so every player call now goes through `runOnMainSync`.
+2. `Media3PlaybackEngine` passed a `DefaultHttpDataSource.Factory` straight to
+   `DefaultMediaSourceFactory`, which forces **every** URI scheme through the HTTP
+   data source, so a local `file://` clip failed with `ERROR_CODE_IO_UNSPECIFIED`.
+   It now wraps the HTTP factory in `DefaultDataSource.Factory`, so HTTP(S) keeps
+   its timeouts while `file://`, `content://` and `asset://` sources resolve too.
+
 ## 9. Acceptance status
 
 | # | Criterion | Status |
@@ -241,7 +253,7 @@ Instrumented (`./gradlew connectedDebugAndroidTest`):
 | 3 | Episode lists working | Implemented against Anivexa; verified against a local Anivexa for AniList 16498 |
 | 4 | Watchlist and history working | Unchanged Room paths; DAO tests pass |
 | 5 | Authorized playback source available | Implemented (user-supplied direct media only) |
-| 6 | Actual playback verified in Media3 | Instrumented test written; see the build report for whether it ran |
+| 6 | Actual playback verified in Media3 | **Yes** — `Media3SamplePlaybackTest` passed on an API 30 x86_64 emulator (run `46315308860`): ready state, real duration, advancing position, pause |
 | 7 | Tenrai and Jellyfin removed | Done; no references remain in `app/src` |
 | 8 | Unrelated features preserved | Theme, search history, progress/resume, autoplay, official links, profile/library untouched |
 

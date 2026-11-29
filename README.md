@@ -197,10 +197,13 @@ Run remotely by the workflow:
   sources) and the v1 → v2 migration SQL.
 - ViewModel state for Home, Search, Details and Player.
 
-Instrumented (`./gradlew connectedDebugAndroidTest`): `Media3SamplePlaybackTest`
-plays a bundled, freely licensed sample MP4 (attribution in
+Instrumented (`./gradlew connectedDebugAndroidTest`, or the manual
+`Android Playback Test` workflow): `Media3SamplePlaybackTest` plays a bundled,
+freely licensed sample MP4 (attribution in
 `app/src/androidTest/assets/ATTRIBUTION.md`) through the production Media3 engine
-and asserts a ready state, a real duration and advancing playback.
+and asserts a ready state, a real duration, advancing playback and pause. It
+passed on an API 30 x86_64 emulator (run `46315308860`), which also caught a real
+engine bug: an HTTP-only data source refused `file://` sources.
 
 ```bash
 ./gradlew testDebugUnitTest        # run by CI

@@ -1,13 +1,10 @@
 name: Android Playback Test
 
-# Manual, or on a push to an experiment branch: this spins up an emulator and
-# verifies real Media3 playback of a freely licensed sample clip. It is kept
-# separate from the build workflow so the normal test + APK run stays fast.
+# Manual only: this spins up an emulator and verifies real Media3 playback of a
+# freely licensed sample clip. It is kept separate from the build workflow so the
+# normal test + APK run stays fast.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - "experiment/**"
 
 permissions:
   contents: read
