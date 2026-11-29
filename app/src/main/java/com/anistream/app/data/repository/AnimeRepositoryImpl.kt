@@ -2,7 +2,6 @@ package com.anistream.app.data.repository
 
 import com.anistream.app.data.remote.AnimeRemoteDataSource
 import com.anistream.app.domain.model.AnimeDetail
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.PagedAnime
 import com.anistream.app.domain.model.ScheduleDay
@@ -31,6 +30,4 @@ class AnimeRepositoryImpl(
     override suspend fun getSchedule(): Result<List<ScheduleDay>> = remote.fetchSchedule()
 
     override suspend fun getAnimeDetail(slug: String): Result<AnimeDetail> = remote.fetchAnimeDetail(slug)
-
-    override suspend fun getEpisode(slug: String): Result<EpisodeDetail> = remote.fetchEpisode(slug)
 }

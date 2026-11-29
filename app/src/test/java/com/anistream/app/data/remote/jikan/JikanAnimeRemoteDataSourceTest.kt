@@ -161,25 +161,6 @@ class JikanAnimeRemoteDataSourceTest {
     }
 
     @Test
-    fun `episode slugs also resolve their title`() = runTest {
-        val api = FakeJikanApi { call ->
-            when {
-                call.endsWith("/full") -> ok("anime_full.json")
-                call.contains("/episodes") -> ok("anime_episodes.json")
-                else -> error("unexpected call $call")
-            }
-        }
-        val source = JikanAnimeRemoteDataSource(api, pause = { })
-
-        val episode = source.fetchEpisode("1-ep-2").getOrThrow()
-
-        assertEquals("1-ep-2", episode.slug)
-        assertEquals("1-ep-3", episode.nextEpisodeSlug)
-        assertEquals("1-ep-1", episode.previousEpisodeSlug)
-        assertTrue(episode.qualities.isEmpty())
-    }
-
-    @Test
     fun `a cached response is served without another request`() = runTest {
         var now = 1_000L
         val api = FakeJikanApi { ok("season_now.json") }
@@ -230,7 +211,6 @@ class JikanAnimeRemoteDataSourceTest {
         val source = JikanAnimeRemoteDataSource(api, pause = { })
 
         assertTrue(source.fetchAnimeDetail("not-an-id").isFailure)
-        assertTrue(source.fetchEpisode("not-an-id").isFailure)
         assertTrue(api.calls.isEmpty())
     }
 }

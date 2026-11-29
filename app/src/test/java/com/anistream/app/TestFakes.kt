@@ -10,7 +10,6 @@ import com.anistream.app.domain.model.AnimeDetail
 import com.anistream.app.domain.model.AnimeSummary
 import com.anistream.app.domain.model.AppSettings
 import com.anistream.app.domain.model.Episode
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.HistoryEntry
 import com.anistream.app.domain.model.PagedAnime
@@ -42,9 +41,7 @@ class FakeAnimeRepository : AnimeRepository {
     var searchResult: SearchResult = SearchResult("", 0, emptyList())
     var schedule: List<ScheduleDay> = emptyList()
     var detail: AnimeDetail = TestData.detail()
-    var episodeDetail: EpisodeDetail = TestData.embedEpisode()
     var failAll: Boolean = false
-    var episodeCalls: Int = 0
 
     private fun <T> result(value: T): Result<T> =
         if (failAll) Result.failure(ApiException("Test failure")) else Result.success(value)
@@ -66,11 +63,6 @@ class FakeAnimeRepository : AnimeRepository {
     override suspend fun getSchedule(): Result<List<ScheduleDay>> = result(schedule)
 
     override suspend fun getAnimeDetail(slug: String): Result<AnimeDetail> = result(detail)
-
-    override suspend fun getEpisode(slug: String): Result<EpisodeDetail> {
-        episodeCalls++
-        return result(episodeDetail)
-    }
 }
 
 class FakeLibraryRepository : LibraryRepository {

@@ -1,7 +1,6 @@
 package com.anistream.app.data.remote
 
 import com.anistream.app.domain.model.AnimeDetail
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.PagedAnime
 import com.anistream.app.domain.model.ScheduleDay
@@ -22,5 +21,4 @@ interface AnimeRemoteDataSource {
     suspend fun search(query: String): Result<SearchResult>
     suspend fun fetchSchedule(): Result<List<ScheduleDay>>
     suspend fun fetchAnimeDetail(slug: String): Result<AnimeDetail>
-    suspend fun fetchEpisode(slug: String): Result<EpisodeDetail>
 }

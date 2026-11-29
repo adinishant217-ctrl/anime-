@@ -6,7 +6,6 @@ import com.anistream.app.data.remote.AnimeRemoteDataSource
 import com.anistream.app.data.remote.apiHttpMessage
 import com.anistream.app.data.remote.defaultApiJson
 import com.anistream.app.domain.model.AnimeDetail
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.PagedAnime
 import com.anistream.app.domain.model.ScheduleDay
@@ -209,35 +208,6 @@ class JikanAnimeRemoteDataSource(
             }
             Result.success(
                 anime.toDetail(episodes = withMovie, episodesComplete = complete)
-            )
-        }
-    }
-
-    /**
-     * Kept for callers that already hold an episode slug. Jikan only publishes
-     * episode metadata, so the returned record intentionally has no stream
-     * sources; an authorized PlaybackProvider is what decides playability.
-     */
-    override suspend fun fetchEpisode(slug: String): Result<EpisodeDetail> {
-        val animeId = EpisodeSlug.animeId(slug) ?: return Result.failure(
-            ApiException("That episode identifier is not valid.")
-        )
-        val number = EpisodeSlug.number(slug) ?: return Result.failure(
-            ApiException("That episode identifier is not valid.")
-        )
-        return fetchAnimeDetail(animeId).mapCatching { detail ->
-            val index = detail.episodes.indexOfFirst { it.number == number }
-            val episode = detail.episodes.getOrNull(index)
-                ?: throw ApiException("The metadata provider does not list that episode.")
-            EpisodeDetail(
-                slug = slug,
-                title = episode.title,
-                url = episode.url,
-                releaseTime = episode.date,
-                previousEpisodeSlug = detail.episodes.getOrNull(index - 1)?.slug,
-                nextEpisodeSlug = detail.episodes.getOrNull(index + 1)?.slug,
-                defaultStreamUrl = null,
-                qualities = emptyList()
             )
         }
     }

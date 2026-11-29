@@ -3,7 +3,6 @@ package com.anistream.app.data.repository
 import com.anistream.app.TestData
 import com.anistream.app.data.remote.AnimeRemoteDataSource
 import com.anistream.app.domain.model.AnimeDetail
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.PagedAnime
 import com.anistream.app.domain.model.ScheduleDay
@@ -27,7 +26,6 @@ class AnimeRepositoryTest {
         repository.search("naruto")
         repository.getSchedule()
         repository.getAnimeDetail("anime-a")
-        repository.getEpisode("anime-a-episode-1")
 
         assertEquals(3, page.page)
         assertEquals(3, remote.lastPage)
@@ -38,7 +36,6 @@ class AnimeRepositoryTest {
         assertEquals(4, remote.lastGenrePage)
         assertEquals("naruto", remote.lastSearchQuery)
         assertEquals("anime-a", remote.lastDetailSlug)
-        assertEquals("anime-a-episode-1", remote.lastEpisodeSlug)
     }
 
     @Test
@@ -60,7 +57,6 @@ class AnimeRepositoryTest {
         var lastGenrePage: Int = 0
         var lastSearchQuery: String = ""
         var lastDetailSlug: String = ""
-        var lastEpisodeSlug: String = ""
         var fail: Boolean = false
 
         private fun <T> result(value: T): Result<T> =
@@ -105,11 +101,6 @@ class AnimeRepositoryTest {
         override suspend fun fetchAnimeDetail(slug: String): Result<AnimeDetail> {
             lastDetailSlug = slug
             return result(TestData.detail())
-        }
-
-        override suspend fun fetchEpisode(slug: String): Result<EpisodeDetail> {
-            lastEpisodeSlug = slug
-            return result(TestData.directEpisode())
         }
     }
 }

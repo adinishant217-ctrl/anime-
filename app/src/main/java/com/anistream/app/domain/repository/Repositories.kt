@@ -4,7 +4,6 @@ import com.anistream.app.domain.model.AnimeDetail
 import com.anistream.app.domain.model.AnimeSummary
 import com.anistream.app.domain.model.AppSettings
 import com.anistream.app.domain.model.Episode
-import com.anistream.app.domain.model.EpisodeDetail
 import com.anistream.app.domain.model.Genre
 import com.anistream.app.domain.model.HistoryEntry
 import com.anistream.app.domain.model.PagedAnime
@@ -24,7 +23,6 @@ interface AnimeRepository {
     suspend fun search(query: String): Result<SearchResult>
     suspend fun getSchedule(): Result<List<ScheduleDay>>
     suspend fun getAnimeDetail(slug: String): Result<AnimeDetail>
-    suspend fun getEpisode(slug: String): Result<EpisodeDetail>
 }
 
 interface LibraryRepository {
